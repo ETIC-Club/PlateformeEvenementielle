@@ -208,7 +208,7 @@ Le backend (auth, protection des pages, API) est en place ; **l'interface n'est 
    ├─ (Aperçu)      /events/[id]                statistiques de l'événement, modification
    ├─ Participants  /events/[id]/participants   tableau, recherche, import / export
    ├─ Sessions      /events/[id]/sessions       créer / gérer les sessions de scan (entrée, repas, atelier…)
-   └─ QR & badges   /events/[id]/badges         QR, fond de badge, PDF
+   └─ QR & badges   /events/[id]/badges         QR, fond et mise en page des badges, PDF
 /scan                                      admin, agent   choisir l'événement puis une session active
 /scan/[sessionId]                          admin, agent   écran de scan + historique + scannés / non scannés
 /users                                     admin   comptes

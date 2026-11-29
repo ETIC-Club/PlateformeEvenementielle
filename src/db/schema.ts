@@ -2,6 +2,7 @@ import { relations, sql } from "drizzle-orm";
 import {
   boolean,
   index,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -116,6 +117,11 @@ export const events = pgTable("events", {
   startsAt: timestamp({ withTimezone: true }).notNull(),
   /** URL (Vercel Blob) de l'image de fond des badges de cet événement. Null = badge par défaut. */
   badgeBackgroundUrl: text(),
+  /**
+   * Mise en page des badges (positions du QR, du nom…). Null = mise en page par défaut.
+   * Type `unknown` en lecture : le service badges la relit avec `badgeLayoutSchema`.
+   */
+  badgeLayout: jsonb(),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });

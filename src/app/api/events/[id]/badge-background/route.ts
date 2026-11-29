@@ -8,7 +8,7 @@ import { eventIdParamsSchema } from "@/features/events/schemas";
 type Params = { id: string }; // id de l'ÉVÉNEMENT
 
 /**
- * Envoie (ou remplace) l'image de fond des badges, champ multipart `file` (PNG / JPEG / WebP, 5 Mo max).
+ * Envoie (ou remplace) l'image de fond des badges, champ multipart `file` (PNG / JPEG, 5 Mo max).
  * Rôles : admin. Erreurs : 400, 404.
  */
 export const PUT = defineRoute<Params>(["admin"], async ({ request, params }) => {

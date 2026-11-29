@@ -30,6 +30,7 @@ erDiagram
         text location
         timestamptz starts_at
         text badge_background_url "fond des badges"
+        jsonb badge_layout "mise en page des badges"
     }
     participants {
         uuid id PK
@@ -88,7 +89,8 @@ Gérées par Better Auth (étape 5), **à ne pas manipuler à la main** dans les
 ### `events` — événements
 
 Nom, description, lieu, date de début (`starts_at`).
-`badge_background_url` : URL (stockage fichiers) de l'image de fond des badges de l'événement ; `NULL` = badge par défaut. C'est tout ce que prévoit le schéma pour les badges.
+`badge_background_url` : URL (stockage fichiers) de l'image de fond des badges de l'événement ; `NULL` = badge par défaut.
+`badge_layout` (JSON) : positions du QR, du nom, de l'organisation et du poste sur le badge, au format `badgeLayoutSchema` (`features/badges/schemas.ts`) ; `NULL` = mise en page par défaut. La base ne vérifie pas son contenu : le service badges le valide à l'écriture et le relit avec le schéma (contenu invalide → mise en page par défaut).
 
 ### `participants` — inscrits à un événement
 
