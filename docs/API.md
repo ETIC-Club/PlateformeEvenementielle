@@ -52,6 +52,9 @@ Les stubs ne changent aucun état : un `POST` renvoie un objet fabriqué, un `GE
 | qr            | `GET /api/events/:id/qr`                           | A      | ZIP de tous les QR                    |
 | badges        | `PUT /api/events/:id/badge-background`             | A      | Envoyer le fond de badge              |
 | badges        | `DELETE /api/events/:id/badge-background`          | A      | Retirer le fond                       |
+| badges        | `GET /api/events/:id/badge-layout`                 | A      | Mise en page des badges               |
+| badges        | `PUT /api/events/:id/badge-layout`                 | A      | Enregistrer la mise en page           |
+| badges        | `DELETE /api/events/:id/badge-layout`              | A      | Revenir à la mise en page par défaut  |
 | badges        | `GET /api/participants/:id/badge`                  | A      | Badge PDF unitaire                    |
 | badges        | `POST /api/events/:id/badges`                      | A      | PDF de badges en lot                  |
 | scan-sessions | `GET /api/events/:id/scan-sessions`                | A, G   | Liste des sessions + avancement       |
@@ -207,19 +210,82 @@ Schémas : `features/qr/schemas.ts`. Le QR encode le `qrToken` du participant.
 
 Schémas : `features/badges/schemas.ts`.
 
+Un badge est une page PDF **A6 portrait** (105 × 148 mm, constante `BADGE_PAGE`) : le fond de l'événement en pleine page, puis le QR, le nom (prénom + nom), l'organisation et le poste (`jobTitle`), placés selon la **mise en page** de l'événement. Pour imprimer sur A4 : « 4 pages par feuille ». Fond conseillé : 1240 × 1748 px.
+
+**Mise en page** (`BadgeLayout`, schéma `badgeLayoutSchema`) : positions en **% de la page** (0 = bord gauche / haut, 100 = bord droit / bas), donc identiques dans l'aperçu HTML et dans le PDF.
+
+| Élément                            | Champs                                                                                                                                                           |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `qr`                               | `x`, `y` (coin haut-gauche), `size` (côté, en % de la **largeur**, 20 à 100). Toujours affiché.                                                                  |
+| `name`, `organization`, `jobTitle` | `visible`, `x`, `y` (coin haut-gauche de la zone), `width` (%), `fontSize` (pt, 6 à 72), `color` (hex **sans #**), `align` (`left` / `center` / `right`), `bold` |
+
+- Aucun élément ne doit dépasser de la page (sinon `400`).
+- Chaque texte tient sur **une ligne** : s'il est trop long pour sa zone, le PDF réduit la police (jusqu'à 6 pt).
+- Sans mise en page enregistrée, c'est `DEFAULT_BADGE_LAYOUT` qui s'applique (nom centré au milieu, QR en bas).
+- Aperçu HTML : `left: x%`, `top: y%`, `width: width%`, police en px = `fontSize × largeur de l'aperçu en px / BADGE_PAGE.widthPt`.
+
+```json
+{
+  "qr": { "x": 30, "y": 64, "size": 40 },
+  "name": {
+    "visible": true,
+    "x": 5,
+    "y": 40,
+    "width": 90,
+    "fontSize": 20,
+    "color": "000000",
+    "align": "center",
+    "bold": true
+  },
+  "organization": {
+    "visible": true,
+    "x": 5,
+    "y": 50,
+    "width": 90,
+    "fontSize": 12,
+    "color": "333333",
+    "align": "center",
+    "bold": false
+  },
+  "jobTitle": {
+    "visible": true,
+    "x": 5,
+    "y": 56,
+    "width": 90,
+    "fontSize": 11,
+    "color": "333333",
+    "align": "center",
+    "bold": false
+  }
+}
+```
+
 ### `PUT /api/events/:id/badge-background` — A
 
-- **Entrée** : `multipart/form-data`, champ `file` — PNG, JPEG ou WebP, 5 Mo max
+- **Entrée** : `multipart/form-data`, champ `file` — PNG ou JPEG, 5 Mo max (pas de WebP : les bibliothèques PDF ne le lisent pas)
 - **Sortie 200** : `{ badgeBackgroundUrl }` (aussi visible dans `EventDto`) · **Erreurs** : `400`, `404`
 
 ### `DELETE /api/events/:id/badge-background` — A
 
 - Retour au badge par défaut. **Sortie** : `204` · **Erreurs** : `404`
 
+### `GET /api/events/:id/badge-layout` — A
+
+- **Sortie 200** : `{ layout, isDefault }` — `isDefault: true` si l'événement n'a pas de mise en page enregistrée (`layout` vaut alors `DEFAULT_BADGE_LAYOUT`). **Erreurs** : `404`
+
+### `PUT /api/events/:id/badge-layout` — A
+
+- **Entrée** : un `BadgeLayout` **complet** (pas de modification partielle : le front renvoie l'objet entier)
+- **Sortie 200** : `{ layout, isDefault: false }` · **Erreurs** : `400`, `404`
+
+### `DELETE /api/events/:id/badge-layout` — A
+
+- Retour à la mise en page par défaut. **Sortie** : `204` · **Erreurs** : `404`
+
 ### `GET /api/participants/:id/badge` — A
 
 - **Query** : `download=true` pour télécharger au lieu d'afficher
-- **Sortie** : `application/pdf` (un badge). **Erreurs** : `404`
+- **Sortie** : `application/pdf` (un badge, selon la mise en page de l'événement). **Erreurs** : `404`
 
 ### `POST /api/events/:id/badges` — A
 

@@ -143,7 +143,7 @@ Fonction pure (pas de base, pas de Next) : prend le token et les options (taille
 - **T9 Import Excel** _(après T3)_ · `features/import-export/*` : lire un `.xlsx` (ExcelJS), valider chaque ligne avec `createParticipantSchema`, détecter les doublons (dans le fichier et déjà inscrits), insérer les lignes valides sauf si `?dryRun=true`, renvoyer le rapport (`validRows`, `duplicates`, `errors` avec numéros de ligne Excel). Générer aussi le modèle Excel vide.
 - **T10 Export CSV / Excel** _(après T3, avec T9)_ : mêmes colonnes que l'import (`IMPORT_COLUMNS`), CSV en UTF-8 avec BOM et séparateur `;`.
 - **T11 API de scan** _(après T3, T4)_ — la tâche la plus critique, à confier à la personne la plus solide : `POST /api/scan-sessions/:id/scans` suit le diagramme de [DATABASE.md](DATABASE.md) (session active, token connu, participant du **même événement** que la session, `INSERT … ON CONFLICT DO NOTHING RETURNING`). Résultats `valid`, `already_scanned` (heure et agent d'origine), `invalid` (avec la raison), toujours en 200. Puis `GET …/scans` (historique) et `GET …/participants?status=`. **Terminé quand** : deux scans simultanés du même QR ne donnent qu'un seul « valide ».
-- **T12 Badges** _(après T2, T7)_ : fond (`PUT` / `DELETE badge-background` via `getStorage()`), PDF unitaire et en lot (500 max). Bibliothèque PDF à valider. Nécessite le token Vercel Blob.
+- **T12 Badges** _(après T2, T7)_ : fond (`PUT` / `DELETE badge-background` via `getStorage()`), mise en page (`GET` / `PUT` / `DELETE badge-layout`, colonne `events.badge_layout`), PDF unitaire et en lot (500 max) qui place le QR et les textes selon la mise en page (`badgeLayoutSchema`, format A6). Bibliothèque PDF à valider. Nécessite le token Vercel Blob.
 - **T13 API statistiques** _(après T4)_ : inscrits, scannés (au moins une session), taux entre 0 et 1, détail par session, vue d'ensemble.
 
 ### Pages front _(après T1 ; elles utilisent les stubs en attendant le backend)_
@@ -151,7 +151,7 @@ Fonction pure (pas de base, pas de Next) : prend le token et les options (taille
 - **F1 Événements** : liste (`/events`), création / modification / suppression avec confirmation, et le **cadre à onglets** `event-shell.tsx` + onglet Aperçu (`/events/[id]`) avec les statistiques. **À livrer en premier : les onglets F2, F4, F7 en dépendent.**
 - **F2 Onglet Participants** : tableau, recherche, filtres, formulaire, bouton d'export, UI d'import (aperçu en dry-run, puis rapport d'erreurs).
 - **F3 Comptes** (`/users`) : liste et ajout.
-- **F4 Onglet QR & badges** : téléchargement des QR (options de taille et de couleur), envoi du fond, aperçu, PDF.
+- **F4 Onglet QR & badges** : téléchargement des QR (options de taille et de couleur), envoi du fond, **éditeur de mise en page** (aperçu du badge avec le fond, déplacer le QR et les textes à la souris, taille / couleur / alignement / gras, afficher ou masquer un texte, enregistrer, revenir au défaut), aperçu PDF, PDF en lot.
 - **F5 Scan** : `/scan` (choisir l'événement le plus proche, puis une **session active**) et `/scan/[sessionId]` (onglets Scanner, Historique, Scannés / non scannés, rafraîchis par polling). Résultat vert / orange / rouge ; reprendre T6.
 - **F6 Tableau de bord** : cartes et taux par événement et par session, rafraîchis par polling.
 - **F7 Onglet Sessions de scan** : créer, renommer, ouvrir / fermer, supprimer ; bouton « Scanner » qui mène à `/scan/[sessionId]`.
@@ -173,4 +173,4 @@ Fonction pure (pas de base, pas de Next) : prend le token et les options (taille
 | D (front)          | **T1**  | **F1** (cadre à onglets en premier), F3, F6 |
 | E (front)          | T6, T5  | F5, F7, F2, F4                              |
 
-Pour 4 personnes, fusionner les colonnes C et E. En cas de retard, simplifier d'abord les **options de personnalisation des QR** et le **PDF en lot**.
+Pour 4 personnes, fusionner les colonnes C et E. En cas de retard, simplifier d'abord les **options de personnalisation des QR**, le **PDF en lot** et l'**éditeur de mise en page** (des champs numériques au lieu du glisser-déposer : le contrat d'API ne change pas).
