@@ -38,7 +38,7 @@ Phase 1 : Fondations
 
 * API de scan : vérification du token, détection des doublons, enregistrement par session 
 * API de l’historique et de la liste scannés / non scannés par session 
-* * Page sessions de scan (créer, choisir la session (frontend)
+* * Page sessions de scan (créer, choisir la session (frontend))
 * Interface de scan 
 * Page historique et suivi scannés / non scannés 
 
