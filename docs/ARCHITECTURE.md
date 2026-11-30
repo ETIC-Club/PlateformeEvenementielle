@@ -169,7 +169,7 @@ export const GET = defineRoute<{ id: string }>(["admin", "agent"], async ({ para
 | `api-client.ts`            | _(vide, à écrire par l'équipe front)_ client HTTP du front pour `/api/*`               |
 | `storage/` _(étape 5)_     | Abstraction de stockage de fichiers (Vercel Blob)                                      |
 
-**Authentification** : Better Auth (identifiant / mot de passe, sessions en cookie `HttpOnly`, rôle lu dans un cookie signé de 5 min). Utilisateur courant : `getCurrentUser()` (`lib/auth/session.ts`). Les comptes de dev viennent de `pnpm db:seed`.
+**Authentification** : Better Auth (identifiant / mot de passe, sessions en cookie `HttpOnly`). Utilisateur courant : `getCurrentUser()` (`lib/auth/session.ts`), qui relit la session en base à chaque appel : un compte supprimé ou rétrogradé perd ses droits immédiatement. Un cookie signé de 5 min sert seulement au proxy pour rediriger vite selon le rôle. Les comptes de dev viennent de `pnpm db:seed`.
 
 ## 5. Nommage
 
