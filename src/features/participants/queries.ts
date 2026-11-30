@@ -1,61 +1,97 @@
-// Accès base de données de la feature « participants ».
-import { and, asc, count, desc, eq, ilike, sql } from "drizzle-orm";
+// Accès base de données de la feature "participants" (Drizzle).
+// Seul fichier autorisé à importer `@/db/client`. Pas de règle métier ici : uniquement des requêtes.
+import { and, asc, desc, eq, ilike, or } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { events, participants } from "@/db/schema";
-import type { ListParticipantsQuery } from "./schemas";
+import { participants, type NewParticipant } from "@/db/schema";
+import type { ListParticipantsQuery } from "@/features/participants/schemas";
+import { toLimitOffset } from "@/lib/pagination";
 
-export async function eventExists(eventId: string) {
-  return Boolean(await db.query.events.findFirst({ columns: { id: true }, where: eq(events.id, eventId) }));
+const SORT_COLUMNS = {
+  lastName: participants.lastName,
+  firstName: participants.firstName,
+  createdAt: participants.createdAt,
+} as const;
+
+/** Échappe `%`, `_` et `\` pour qu'ils soient cherchés tels quels dans un ILIKE. */
+function escapeLike(value: string) {
+  return value.replace(/[\\%_]/g, "\\$&");
 }
 
-function filters(eventId: string, query: Pick<ListParticipantsQuery, "q" | "organization">) {
-  return and(
+/** Page de participants d'un événement (recherche, filtre organisation, tri, pagination) et le total. */
+export async function findParticipants(eventId: string, query: ListParticipantsQuery) {
+  const pattern = query.q ? `%${escapeLike(query.q)}%` : undefined;
+  const where = and(
     eq(participants.eventId, eventId),
-    query.organization ? ilike(participants.organization, query.organization) : undefined,
-    query.q
-      ? sql`(${participants.firstName} ILIKE ${`%${query.q}%`} OR ${participants.lastName} ILIKE ${`%${query.q}%`} OR ${participants.email} ILIKE ${`%${query.q}%`} OR ${participants.organization} ILIKE ${`%${query.q}%`})`
+    // Sans joker : organisation exacte, sans tenir compte de la casse.
+    query.organization
+      ? ilike(participants.organization, escapeLike(query.organization))
+      : undefined,
+    pattern
+      ? or(
+          ilike(participants.firstName, pattern),
+          ilike(participants.lastName, pattern),
+          ilike(participants.email, pattern),
+          ilike(participants.organization, pattern),
+        )
       : undefined,
   );
+  const direction = query.order === "asc" ? asc : desc;
+  const { limit, offset } = toLimitOffset(query);
+
+  const [items, total] = await Promise.all([
+    db
+      .select()
+      .from(participants)
+      .where(where)
+      // `id` en dernier critère : ordre stable entre les pages quand deux valeurs sont égales.
+      .orderBy(direction(SORT_COLUMNS[query.sort]), direction(participants.id))
+      .limit(limit)
+      .offset(offset),
+    db.$count(participants, where),
+  ]);
+
+  return { items, total };
 }
 
-export async function listEventParticipants(eventId: string, query: ListParticipantsQuery) {
-  const where = filters(eventId, query);
-  const orderColumn = { lastName: participants.lastName, firstName: participants.firstName, createdAt: participants.createdAt }[query.sort];
-  const [{ total } = { total: 0 }] = await db.select({ total: count() }).from(participants).where(where);
-  const rows = await db.select().from(participants).where(where)
-    .orderBy(query.order === "asc" ? asc(orderColumn) : desc(orderColumn))
-    .limit(query.pageSize).offset((query.page - 1) * query.pageSize);
-  return { rows, total };
+/** Tous les participants d'un événement, triés par nom puis prénom (QR en ZIP, export, badges). */
+export async function findAllParticipantsByEventId(eventId: string) {
+  return db
+    .select()
+    .from(participants)
+    .where(eq(participants.eventId, eventId))
+    .orderBy(asc(participants.lastName), asc(participants.firstName), asc(participants.id));
 }
 
-export async function getParticipant(id: string) {
-  return db.query.participants.findFirst({ where: eq(participants.id, id) });
+export async function findParticipantById(id: string) {
+  const [participant] = await db
+    .select()
+    .from(participants)
+    .where(eq(participants.id, id))
+    .limit(1);
+  return participant;
 }
 
-export async function createParticipant(eventId: string, input: Omit<typeof participants.$inferInsert, "eventId" | "qrToken">) {
-  const [row] = await db.insert(participants).values({ ...input, eventId }).returning();
-  return row;
+export async function insertParticipant(values: NewParticipant) {
+  const [participant] = await db.insert(participants).values(values).returning();
+  return participant!;
 }
 
-export async function updateParticipant(id: string, input: Partial<typeof participants.$inferInsert>) {
-  const [row] = await db.update(participants).set(input).where(eq(participants.id, id)).returning();
-  return row;
+/** Renvoie le participant modifié, ou `undefined` s'il n'existe pas. */
+export async function updateParticipantById(id: string, values: Partial<NewParticipant>) {
+  const [participant] = await db
+    .update(participants)
+    .set(values)
+    .where(eq(participants.id, id))
+    .returning();
+  return participant;
 }
 
-export async function deleteParticipant(id: string) {
-  const [row] = await db.delete(participants).where(eq(participants.id, id)).returning({ id: participants.id });
-  return row;
-}
-
-export async function findEventEmails(eventId: string, emails: string[]) {
-  if (!emails.length) return [];
-  return db.select({ email: participants.email }).from(participants).where(
-    and(eq(participants.eventId, eventId), sql`lower(${participants.email}) IN (${sql.join(emails.map((email) => sql`${email.toLowerCase()}`), sql`, `)})`),
-  );
-}
-
-export async function createParticipants(eventId: string, rows: Array<Omit<typeof participants.$inferInsert, "eventId" | "qrToken">>) {
-  if (!rows.length) return [];
-  return db.insert(participants).values(rows.map((row) => ({ ...row, eventId }))).returning();
+/** Renvoie `true` si une ligne a été supprimée (ses scans partent en cascade). */
+export async function deleteParticipantById(id: string) {
+  const deleted = await db
+    .delete(participants)
+    .where(eq(participants.id, id))
+    .returning({ id: participants.id });
+  return deleted.length > 0;
 }
