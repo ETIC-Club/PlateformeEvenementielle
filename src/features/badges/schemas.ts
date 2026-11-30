@@ -1,11 +1,28 @@
 import { z } from "zod";
 
-import { fileSchema, idSchema } from "@/lib/schemas";
+import { fileSchema, hexColorSchema, idSchema } from "@/lib/schemas";
+
+// ---- Format du badge -----------------------------------------------------
+
+const MM_TO_PT = 72 / 25.4;
+
+/**
+ * Un badge = une page PDF A6 portrait (105 × 148 mm). Pour imprimer sur A4 : « 4 pages par feuille ».
+ * Fond conseillé : 1240 × 1748 px (A6 à 300 dpi), PNG ou JPEG.
+ * Les points (pt) sont l'unité des bibliothèques PDF et des tailles de police.
+ */
+export const BADGE_PAGE = {
+  widthMm: 105,
+  heightMm: 148,
+  widthPt: 105 * MM_TO_PT,
+  heightPt: 148 * MM_TO_PT,
+} as const;
 
 // ---- Fond de badge -------------------------------------------------------
 
 export const BADGE_BACKGROUND_MAX_BYTES = 5 * 1024 * 1024; // 5 Mo
-export const BADGE_BACKGROUND_MIME_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
+/** PNG et JPEG seulement : les bibliothèques PDF courantes n'acceptent pas le WebP. */
+export const BADGE_BACKGROUND_MIME_TYPES = ["image/png", "image/jpeg"] as const;
 
 /** Champ multipart `file` de `PUT /api/events/:id/badge-background`. */
 export const badgeBackgroundFileSchema = fileSchema({
@@ -17,6 +34,111 @@ export const badgeBackgroundSchema = z.object({
   badgeBackgroundUrl: z.url(),
 });
 export type BadgeBackgroundDto = z.infer<typeof badgeBackgroundSchema>;
+
+// ---- Mise en page --------------------------------------------------------
+//
+// Toutes les positions sont en POURCENTAGE de la page (0 = bord gauche / haut, 100 = bord
+// droit / bas) : la même mise en page sert à l'aperçu HTML (quelle que soit sa taille) et au PDF.
+//   - Aperçu : `left: x%`, `top: y%`, `width: width%` ;
+//     police en px = fontSize × largeurAperçuPx / BADGE_PAGE.widthPt.
+//   - PDF : x en pt = x / 100 × BADGE_PAGE.widthPt (idem pour y avec heightPt ; l'origine des
+//     bibliothèques PDF est souvent en BAS à gauche : penser à inverser y).
+
+const percentSchema = z.number().min(0).max(100);
+
+/**
+ * Zone de texte sur une seule ligne : coin haut-gauche (`x`, `y`) et largeur (`width`) en %.
+ * Si le texte est trop long pour sa zone, le PDF réduit la police (jusqu'à 6 pt) pour qu'il tienne.
+ */
+const badgeTextSchema = z
+  .object({
+    visible: z.boolean(),
+    x: percentSchema,
+    y: percentSchema,
+    width: z.number().min(5).max(100),
+    /** Taille de police en points (pt), comme dans un traitement de texte. */
+    fontSize: z.number().min(6).max(72),
+    color: hexColorSchema,
+    align: z.enum(["left", "center", "right"]),
+    bold: z.boolean(),
+  })
+  .refine((text) => text.x + text.width <= 100, {
+    message: "La zone de texte dépasse le bord droit du badge",
+    path: ["width"],
+  });
+
+/** Le QR est carré et toujours affiché : `size` = côté, en % de la LARGEUR de la page. */
+const badgeQrSchema = z
+  .object({
+    x: percentSchema,
+    y: percentSchema,
+    /** 20 % minimum (≈ 2 cm) pour rester lisible par la caméra. */
+    size: z.number().min(20, "Le QR doit faire au moins 20 % de la largeur du badge").max(100),
+  })
+  .refine((qr) => qr.x + qr.size <= 100, {
+    message: "Le QR dépasse le bord droit du badge",
+    path: ["size"],
+  })
+  .refine((qr) => qr.y + (qr.size * BADGE_PAGE.widthMm) / BADGE_PAGE.heightMm <= 100, {
+    message: "Le QR dépasse le bas du badge",
+    path: ["size"],
+  });
+
+/**
+ * Mise en page des badges d'un événement : où placer le QR, le nom (prénom + nom),
+ * l'organisation et le poste (`jobTitle`). Corps de `PUT /api/events/:id/badge-layout`
+ * (objet complet, pas de modification partielle).
+ */
+export const badgeLayoutSchema = z.object({
+  qr: badgeQrSchema,
+  name: badgeTextSchema,
+  organization: badgeTextSchema,
+  jobTitle: badgeTextSchema,
+});
+export type BadgeLayout = z.infer<typeof badgeLayoutSchema>;
+
+/** Mise en page utilisée tant que l'événement n'en a pas enregistré (`events.badge_layout` NULL). */
+export const DEFAULT_BADGE_LAYOUT: BadgeLayout = {
+  qr: { x: 30, y: 64, size: 40 },
+  name: {
+    visible: true,
+    x: 5,
+    y: 40,
+    width: 90,
+    fontSize: 20,
+    color: "000000",
+    align: "center",
+    bold: true,
+  },
+  organization: {
+    visible: true,
+    x: 5,
+    y: 50,
+    width: 90,
+    fontSize: 12,
+    color: "333333",
+    align: "center",
+    bold: false,
+  },
+  jobTitle: {
+    visible: true,
+    x: 5,
+    y: 56,
+    width: 90,
+    fontSize: 11,
+    color: "333333",
+    align: "center",
+    bold: false,
+  },
+};
+
+/** Réponse de `GET` / `PUT /api/events/:id/badge-layout`. */
+export const badgeLayoutResponseSchema = z.object({
+  layout: badgeLayoutSchema,
+  /** `true` si l'événement n'a pas de mise en page enregistrée (`layout` = `DEFAULT_BADGE_LAYOUT`). */
+  isDefault: z.boolean(),
+});
+export type BadgeLayoutDto = z.infer<typeof badgeLayoutResponseSchema>;
 
 // ---- Génération PDF ------------------------------------------------------
 

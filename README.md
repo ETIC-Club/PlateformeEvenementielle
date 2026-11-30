@@ -130,6 +130,12 @@ pnpm lint && pnpm typecheck && pnpm build
 
 Les navigateurs n'autorisent l'accès à la caméra (`getUserMedia`) que sur une **origine sécurisée**. En développement, `http://localhost` fonctionne ; **en production il faut HTTPS** (Vercel le fournit automatiquement). Pour tester le scan depuis un téléphone sur le réseau local pendant le développement, `http://<ip-de-votre-pc>:3000` sera refusé : utilisez un tunnel HTTPS (par exemple `cloudflared` ou `ngrok`) ou le navigateur du PC avec la webcam.
 
+```bash
+cloudflared tunnel --url http://localhost:3000    # affiche une adresse https://….trycloudflare.com
+```
+
+Les adresses `*.trycloudflare.com` et `*.ngrok-free.app` sont déjà autorisées en développement (`allowedDevOrigins` dans `next.config.ts`). Pour un autre service de tunnel, ajoutez son domaine à cette liste.
+
 ## Stockage des fichiers
 
 Vercel n'a pas de disque persistant : les fichiers (fond de badge) passent par `src/lib/storage` (Vercel Blob).
