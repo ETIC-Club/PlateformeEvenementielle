@@ -20,15 +20,8 @@ Documentation : [`Guide.md`](Guide.md) (conventions) · [`CONTRIBUTING.md`](CONT
 git clone <url-du-depot>
 cd PlateformeEvenementielle
 pnpm install
+cp .env.example .env.local     # puis éditer .env.local (voir « Variables d'environnement »)
 ```
-
-Sous Windows PowerShell, créez le fichier local de configuration avec :
-
-```powershell
-Copy-Item .env.example .env.local
-```
-
-Ouvrez ensuite `.env.local` dans VS Code et renseignez les valeurs ci-dessous. Ne partagez pas ce fichier et ne le commitez pas.
 
 ### Base PostgreSQL locale
 
@@ -41,72 +34,32 @@ Au choix (l'hébergement final n'est pas décidé : le projet n'a besoin que d'u
   ```
 - **Un PostgreSQL hébergé** (Neon, Supabase, Vercel Postgres…) : copiez son URL de connexion.
 
-La création de la base ne crée pas forcément un utilisateur PostgreSQL nommé `postgres` ni son mot de passe. Vérifiez le nom d'utilisateur, le mot de passe et le port utilisés lors de l'installation de PostgreSQL, puis adaptez cette ligne dans `.env.local` :
-
-```dotenv
-DATABASE_URL=postgresql://postgres:VOTRE_MOT_DE_PASSE@localhost:5432/plateforme_evenementielle
-```
-
-Remplacez `postgres` si votre utilisateur PostgreSQL a un autre nom et remplacez `VOTRE_MOT_DE_PASSE` par son mot de passe. Si votre mot de passe contient des caractères comme `@`, `:`, `/` ou `#`, encodez-les pour une URL (par exemple `@` devient `%40`).
+Puis mettez l'URL dans `.env.local` : `DATABASE_URL=postgresql://postgres:postgres@localhost:5432/plateforme_evenementielle`.
 
 ## Variables d'environnement
 
-Pour travailler en local, les deux seules valeurs nécessaires sont `DATABASE_URL` et `BETTER_AUTH_SECRET`. Générez un secret avec Node.js dans PowerShell :
-
-```powershell
-node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
-```
-
-Copiez le résultat dans `.env.local`, par exemple :
-
-```dotenv
-BETTER_AUTH_SECRET=COLLEZ_ICI_LE_SECRET_GENERE
-```
-
-Ne gardez pas le texte d'exemple `change-me-...` comme secret. Vous pouvez laisser les autres options commentées pour commencer.
-
-| Variable                | Obligatoire      | Rôle                                                                                           |
-| ----------------------- | ---------------- | ---------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`          | oui              | Connexion PostgreSQL ; inclut utilisateur, mot de passe, hôte, port et nom de base              |
-| `BETTER_AUTH_SECRET`    | oui              | Secret de signature des sessions, **32 caractères minimum**                                    |
-| `BETTER_AUTH_URL`       | production       | URL publique de l'application (ex. `https://mon-club.vercel.app`) ; inutile en local           |
-| `BLOB_READ_WRITE_TOKEN` | pour les uploads | Token Vercel Blob (fond de badge). Pas nécessaire pour lancer ou tester les autres API          |
-| `SEED_ADMIN_PASSWORD`   | non              | Mot de passe du compte `admin` créé par le seed (défaut de développement indiqué dans `.env.example`) |
-| `SEED_AGENT_PASSWORD`   | non              | Mot de passe du compte `agent` créé par le seed (défaut de développement indiqué dans `.env.example`) |
+| Variable                | Obligatoire      | Rôle                                                                                    |
+| ----------------------- | ---------------- | --------------------------------------------------------------------------------------- |
+| `DATABASE_URL`          | oui              | URL de connexion PostgreSQL                                                             |
+| `BETTER_AUTH_SECRET`    | oui              | Secret de signature des sessions, **32 caractères minimum** : `openssl rand -base64 32` |
+| `BETTER_AUTH_URL`       | production       | URL publique de l'application (ex. `https://mon-club.vercel.app`)                       |
+| `BLOB_READ_WRITE_TOKEN` | pour les uploads | Token Vercel Blob (fond de badge). Voir « Stockage des fichiers »                       |
+| `SEED_ADMIN_PASSWORD`   | non              | Mot de passe du compte `admin` créé par le seed (défaut documenté dans `.env.example`)  |
+| `SEED_AGENT_PASSWORD`   | non              | Idem pour le compte `agent`                                                             |
 
 Les variables sont validées au démarrage (`src/lib/env.ts`) : une valeur manquante donne un message d'erreur explicite. `.env.local` n'est **jamais** commité ; toute nouvelle variable s'ajoute à `.env.example` et à `src/lib/env.ts`.
 
 ## Lancer le projet
 
 ```bash
-pnpm db:migrate      # crée les tables dans plateforme_evenementielle
-pnpm dev             # démarre l'app sur http://localhost:3000
+pnpm db:migrate      # crée les tables
+pnpm db:seed         # données de démo + comptes de test
+pnpm dev             # http://localhost:3000
 ```
 
-Pour avoir des comptes et données de test, lancez `pnpm db:seed` une fois. **Attention : le seed efface les comptes et événements existants dans cette base avant d'ajouter les données de démo.** Il est réservé au développement et ne doit jamais être lancé sur une base contenant des données à conserver. Il crée les comptes `admin` et `agent` ; les mots de passe sont ceux définis dans `.env.local` ou, par défaut, ceux indiqués dans `.env.example`.
+Comptes créés par le seed : `admin` (administrateur) et `agent` (agent de scan). Leurs mots de passe de développement sont indiqués par `pnpm db:seed` et dans `.env.example`.
 
-### Tester l'API avec PowerShell
-
-Vérifiez d'abord que le serveur fonctionne :
-
-```powershell
-Invoke-RestMethod http://localhost:3000/api/health
-```
-
-Pour tester une route protégée, connectez-vous et conservez le cookie de session dans une variable PowerShell. Remplacez le mot de passe par celui du compte `admin` créé par le seed :
-
-```powershell
-`$adminPassword = 'Admin123!'
-Invoke-RestMethod -Uri 'http://localhost:3000/api/auth/login' `
-  -Method Post `
-  -ContentType 'application/json' `
-  -Body (@{ username = 'admin'; password = $adminPassword } | ConvertTo-Json) `
-  -SessionVariable apiSession
-
-Invoke-RestMethod -Uri 'http://localhost:3000/api/events' -WebSession $apiSession`
-```
-
-Le contrat et la liste des routes sont dans [`docs/API.md`](docs/API.md). Les routes d'authentification et `/api/health` sont réelles ; plusieurs routes métier renvoient encore des données factices. Pour implémenter une route, suivez [`Guide.md`](Guide.md) §5 : le handler se trouve dans `src/app/api/`, et la logique métier et l'accès à la base dans `src/features/<feature>/service.ts` et `queries.ts`.
+> L'interface n'est pas encore développée (c'est une tâche de l'équipe) : en attendant, l'API se teste avec `curl` après `POST /api/auth/login` — voir `Guide.md` §7.
 
 ### Migrer et seeder la base
 
