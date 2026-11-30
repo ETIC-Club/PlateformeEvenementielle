@@ -8,7 +8,6 @@ import {
   findUserById,
   findUsers,
   insertUserWithPassword,
-  isUniqueViolation,
   updateUserById,
 } from "@/features/users/queries";
 import type {
@@ -17,6 +16,7 @@ import type {
   UpdateUserInput,
   UserDto,
 } from "@/features/users/schemas";
+import { isUniqueViolation } from "@/lib/db-errors";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 import { buildMeta, type Paginated } from "@/lib/pagination";
 

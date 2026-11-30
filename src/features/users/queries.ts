@@ -10,19 +10,6 @@ import { toLimitOffset } from "@/lib/pagination";
 /** Fournisseur Better Auth des comptes identifiant / mot de passe. */
 const CREDENTIAL_PROVIDER = "credential";
 
-/** Code PostgreSQL d'une violation de contrainte unique. */
-const UNIQUE_VIOLATION = "23505";
-
-/** `true` si l'erreur (éventuellement enveloppée par Drizzle dans `cause`) est une violation d'unicité. */
-export function isUniqueViolation(error: unknown): boolean {
-  let current: unknown = error;
-  while (current instanceof Error) {
-    if ((current as { code?: unknown }).code === UNIQUE_VIOLATION) return true;
-    current = current.cause;
-  }
-  return false;
-}
-
 /** Échappe `%`, `_` et `\` pour qu'ils soient cherchés tels quels dans un ILIKE. */
 function escapeLike(value: string) {
   return value.replace(/[\\%_]/g, "\\$&");
@@ -61,7 +48,7 @@ export async function findUserById(id: string) {
 
 /**
  * Crée le compte (`users`) et son mot de passe (`accounts`, fournisseur "credential") dans une transaction.
- * Lève une violation d'unicité (voir `isUniqueViolation`) si l'identifiant ou l'email existe déjà.
+ * Lève une violation d'unicité (voir `@/lib/db-errors`) si l'identifiant ou l'email existe déjà.
  */
 export async function insertUserWithPassword(values: NewUser, passwordHash: string) {
   return db.transaction(async (tx) => {
