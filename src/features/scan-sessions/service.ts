@@ -7,7 +7,6 @@ import {
   findScanSessionById,
   findScanSessionsByEventId,
   insertScanSession,
-  isUniqueViolation,
   updateScanSessionById,
 } from "@/features/scan-sessions/queries";
 import type {
@@ -16,6 +15,7 @@ import type {
   ScanSessionListItemDto,
   UpdateScanSessionInput,
 } from "@/features/scan-sessions/schemas";
+import { isUniqueViolation } from "@/lib/db-errors";
 import { ConflictError, NotFoundError } from "@/lib/errors";
 
 const NOT_FOUND_MESSAGE = "Session introuvable";

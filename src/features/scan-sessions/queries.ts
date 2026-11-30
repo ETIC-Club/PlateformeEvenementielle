@@ -5,19 +5,6 @@ import { asc, eq, getTableColumns } from "drizzle-orm";
 import { db } from "@/db/client";
 import { participants, scanSessions, scans, type NewScanSession } from "@/db/schema";
 
-/** Code PostgreSQL d'une violation de contrainte unique. */
-const UNIQUE_VIOLATION = "23505";
-
-/** `true` si l'erreur (éventuellement enveloppée par Drizzle dans `cause`) est une violation d'unicité. */
-export function isUniqueViolation(error: unknown): boolean {
-  let current: unknown = error;
-  while (current instanceof Error) {
-    if ((current as { code?: unknown }).code === UNIQUE_VIOLATION) return true;
-    current = current.cause;
-  }
-  return false;
-}
-
 /** Sessions d'un événement (ordre de création) avec leurs compteurs scannés / inscrits. */
 export async function findScanSessionsByEventId(eventId: string) {
   return db
@@ -49,7 +36,7 @@ export async function insertScanSession(values: NewScanSession) {
 
 /**
  * Renvoie la session modifiée, ou `undefined` si elle n'existe pas.
- * Lève une violation d'unicité (voir `isUniqueViolation`) si le nouveau nom existe déjà.
+ * Lève une violation d'unicité (voir `isUniqueViolation` dans `@/lib/db-errors`) si le nouveau nom existe déjà.
  */
 export async function updateScanSessionById(id: string, values: Partial<NewScanSession>) {
   const [session] = await db
