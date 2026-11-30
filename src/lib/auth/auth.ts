@@ -38,8 +38,8 @@ export const auth = betterAuth({
   },
   session: {
     expiresIn: 60 * 60 * 24 * 7, // 7 jours
-    // Le rôle est lu dans un cookie signé (5 min) : évite une requête DB à chaque navigation.
-    // Conséquence : un changement de rôle met jusqu'à 5 min à s'appliquer.
+    // Cookie signé (5 min) qui copie la session : seul le proxy s'en sert, pour rediriger vite
+    // selon le rôle. Les droits réels sont vérifiés en base par `getCurrentUser` (API et layouts).
     cookieCache: { enabled: true, maxAge: 5 * 60 },
   },
   advanced: { database: { generateId: "uuid" } },
