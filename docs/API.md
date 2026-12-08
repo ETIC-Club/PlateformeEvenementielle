@@ -6,14 +6,14 @@ Référence unique pour le front et le back. Les conventions générales (envelo
 
 Tous les endpoints existent déjà et **répondent avec des données factices correctement typées** (sauf `/api/auth/*` et `/api/health`, qui sont réels). Il faut être **connecté** : dans le navigateur, via la page `/login` ; avec `curl`, `curl -c jar.txt -H 'content-type: application/json' -d '{"username":"admin","password":"…"}' …/api/auth/login` puis `-b jar.txt` sur les appels suivants. Le front peut donc démarrer tout de suite. Chaque stub porte un `// TODO(<feature>): implémenter` à l'endroit où brancher le vrai service.
 
-| Pour tester…                           | Faire                                                                          |
-| -------------------------------------- | ------------------------------------------------------------------------------ |
-| Un autre rôle                          | Se connecter avec l'autre compte du seed (`admin` ou `agent`)                  |
-| Un utilisateur non connecté (401)      | Appeler sans cookie de session (ou après déconnexion)                          |
-| Un 404 sur `/…/:id`                    | Utiliser l'id `00000000-0000-4000-8000-000000000404`                           |
-| Un 400 de validation                   | Envoyer une entrée invalide : `details.fieldErrors` indique les champs fautifs |
-| Un 401 au login                        | Un mauvais mot de passe (l'authentification est réelle depuis l'étape 5)       |
-| Un scan « déjà scanné » / « invalide » | Token `already-scanned` / token commençant par `invalid`                       |
+| Pour tester…                                        | Faire                                                                                                                                  |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| Un autre rôle                                       | Se connecter avec l'autre compte du seed (`admin` ou `agent`)                                                                          |
+| Un utilisateur non connecté (401)                   | Appeler sans cookie de session (ou après déconnexion)                                                                                  |
+| Un 404 sur `/…/:id`                                 | Utiliser l'id `00000000-0000-4000-8000-000000000404`                                                                                   |
+| Un 400 de validation                                | Envoyer une entrée invalide : `details.fieldErrors` indique les champs fautifs                                                         |
+| Un 401 au login                                     | Un mauvais mot de passe (l'authentification est réelle depuis l'étape 5)                                                               |
+| Un scan « valide » / « déjà scanné » / « invalide » | Le scan est réel depuis T11 : `pnpm db:seed` affiche un token non scanné et un token déjà scanné ; un token inventé donne « invalide » |
 
 Les stubs ne changent aucun état : un `POST` renvoie un objet fabriqué, un `GET` renvoie toujours les mêmes données. Quand vous implémentez une feature : remplacez le corps du handler par un appel à `service.ts`, supprimez ses imports `mocks` / `lib/mock` et le fichier `features/<feature>/mocks.ts` quand plus rien ne l'utilise.
 
