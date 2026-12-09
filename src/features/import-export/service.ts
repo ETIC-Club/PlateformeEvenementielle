@@ -162,6 +162,9 @@ export async function generateImportTemplate(eventId: string): Promise<Uint8Arra
     header,
     width: 24,
   }));
+  worksheet.getRow(1).font = { bold: true };
+  // Colonne au format « texte » : sinon Excel transforme 0555123456 en nombre et efface le 0 du début.
+  worksheet.getColumn("phone").numFmt = "@";
   const buffer = await workbook.xlsx.writeBuffer();
   return new Uint8Array(buffer);
 }
