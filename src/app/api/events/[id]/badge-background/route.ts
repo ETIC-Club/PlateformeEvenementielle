@@ -1,8 +1,8 @@
 import { defineRoute } from "@/lib/api/define-route";
 import { parseFormFile, parseParams } from "@/lib/api/parse";
 import { noContent, ok } from "@/lib/api/response";
-import { mockNotFoundIf } from "@/lib/mock";
-import { badgeBackgroundFileSchema, type BadgeBackgroundDto } from "@/features/badges/schemas";
+import { badgeBackgroundFileSchema } from "@/features/badges/schemas";
+import { clearBadgeBackground, setBadgeBackground } from "@/features/badges/service";
 import { eventIdParamsSchema } from "@/features/events/schemas";
 
 type Params = { id: string }; // id de l'ÉVÉNEMENT
@@ -14,20 +14,12 @@ type Params = { id: string }; // id de l'ÉVÉNEMENT
 export const PUT = defineRoute<Params>(["admin"], async ({ request, params }) => {
   const { id: eventId } = parseParams(params, eventIdParamsSchema);
   const file = await parseFormFile(request, "file", badgeBackgroundFileSchema);
-
-  // TODO(badges): implémenter — stocker via lib/storage, enregistrer l'URL dans events.badgeBackgroundUrl
-  mockNotFoundIf(eventId, "Événement introuvable");
-  void file;
-  return ok<BadgeBackgroundDto>({
-    badgeBackgroundUrl: `https://example.public.blob.vercel-storage.com/badges/${eventId}.png`,
-  });
+  return ok(await setBadgeBackground(eventId, file));
 });
 
 /** Retire le fond personnalisé (retour au badge par défaut). Rôles : admin. Erreurs : 404. */
 export const DELETE = defineRoute<Params>(["admin"], async ({ params }) => {
   const { id: eventId } = parseParams(params, eventIdParamsSchema);
-
-  // TODO(badges): implémenter — supprimer le fichier du stockage et mettre l'URL à null
-  mockNotFoundIf(eventId, "Événement introuvable");
+  await clearBadgeBackground(eventId);
   return noContent();
 });

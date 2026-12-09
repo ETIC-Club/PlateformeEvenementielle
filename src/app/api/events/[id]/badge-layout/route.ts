@@ -1,12 +1,8 @@
 import { defineRoute } from "@/lib/api/define-route";
 import { parseBody, parseParams } from "@/lib/api/parse";
 import { noContent, ok } from "@/lib/api/response";
-import { mockNotFoundIf } from "@/lib/mock";
-import {
-  DEFAULT_BADGE_LAYOUT,
-  badgeLayoutSchema,
-  type BadgeLayoutDto,
-} from "@/features/badges/schemas";
+import { badgeLayoutSchema } from "@/features/badges/schemas";
+import { getBadgeLayout, resetBadgeLayout, saveBadgeLayout } from "@/features/badges/service";
 import { eventIdParamsSchema } from "@/features/events/schemas";
 
 type Params = { id: string }; // id de l'ÉVÉNEMENT
@@ -17,27 +13,19 @@ type Params = { id: string }; // id de l'ÉVÉNEMENT
  */
 export const GET = defineRoute<Params>(["admin"], async ({ params }) => {
   const { id: eventId } = parseParams(params, eventIdParamsSchema);
-
-  // TODO(badges): implémenter — lire events.badgeLayout (NULL ou invalide → mise en page par défaut)
-  mockNotFoundIf(eventId, "Événement introuvable");
-  return ok<BadgeLayoutDto>({ layout: DEFAULT_BADGE_LAYOUT, isDefault: true });
+  return ok(await getBadgeLayout(eventId));
 });
 
 /** Enregistre la mise en page (objet complet). Rôles : admin. Erreurs : 400, 404. */
 export const PUT = defineRoute<Params>(["admin"], async ({ request, params }) => {
   const { id: eventId } = parseParams(params, eventIdParamsSchema);
   const layout = await parseBody(request, badgeLayoutSchema);
-
-  // TODO(badges): implémenter — enregistrer `layout` dans events.badgeLayout
-  mockNotFoundIf(eventId, "Événement introuvable");
-  return ok<BadgeLayoutDto>({ layout, isDefault: false });
+  return ok(await saveBadgeLayout(eventId, layout));
 });
 
 /** Revient à la mise en page par défaut. Rôles : admin. Erreurs : 404. */
 export const DELETE = defineRoute<Params>(["admin"], async ({ params }) => {
   const { id: eventId } = parseParams(params, eventIdParamsSchema);
-
-  // TODO(badges): implémenter — remettre events.badgeLayout à NULL
-  mockNotFoundIf(eventId, "Événement introuvable");
+  await resetBadgeLayout(eventId);
   return noContent();
 });
