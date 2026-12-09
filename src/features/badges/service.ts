@@ -9,6 +9,7 @@ import {
   type PDFPage,
 } from "pdf-lib";
 
+import { detectImageKind, isReadableImage } from "@/features/badges/image";
 import {
   findEventBadgeSettings,
   updateEventBadgeBackground,
@@ -33,8 +34,8 @@ import { getStorage } from "@/lib/storage";
 const EVENT_NOT_FOUND_MESSAGE = "Événement introuvable";
 const PARTICIPANT_NOT_FOUND_MESSAGE = "Participant introuvable";
 const MIN_FONT_SIZE = 6;
-/** Côté du QR en pixels : ≈ 600 px pour 4 cm, largement assez pour l'impression. */
-const QR_RENDER_PX = 600;
+/** Côté du QR en pixels : ≈ 400 px pour 4 cm (240 points par pouce), assez pour l'impression. */
+const QR_RENDER_PX = 400;
 
 export type BadgePdf = {
   body: Uint8Array<ArrayBuffer>;
@@ -81,16 +82,6 @@ export async function resetBadgeLayout(eventId: string): Promise<void> {
 
 // ---- Fond ----------------------------------------------------------------
 
-type ImageKind = "png" | "jpeg";
-
-/** Type réel de l'image d'après ses premiers octets (le type MIME envoyé par le client n'est pas fiable). */
-function detectImageKind(bytes: Uint8Array): ImageKind | undefined {
-  if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47)
-    return "png";
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpeg";
-  return undefined;
-}
-
 /** Supprime un fichier du stockage sans faire échouer la requête (fichier orphelin au pire). */
 async function deleteStoredFileQuietly(url: string) {
   try {
@@ -105,7 +96,7 @@ export async function setBadgeBackground(eventId: string, file: File): Promise<B
   const event = await getEventBadgeSettings(eventId);
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = detectImageKind(bytes);
-  if (!kind) {
+  if (!kind || !(await isReadableImage(bytes))) {
     throw new ValidationError("Données invalides", {
       formErrors: [],
       fieldErrors: { file: ["Le fichier n'est pas une image PNG ou JPEG valide"] },
@@ -149,10 +140,8 @@ async function loadBackground(pdf: PDFDocument, url: string | null) {
     throw new Error(`Fond de badge illisible (${response.status})`);
   }
   const bytes = new Uint8Array(await response.arrayBuffer());
-  const kind = detectImageKind(bytes);
-  if (kind === "png") return pdf.embedPng(bytes);
-  if (kind === "jpeg") return pdf.embedJpg(bytes);
-  throw new Error("Fond de badge : format d'image non reconnu");
+  if (!(await isReadableImage(bytes))) throw new Error("Fond de badge : image illisible");
+  return detectImageKind(bytes) === "png" ? pdf.embedPng(bytes) : pdf.embedJpg(bytes);
 }
 
 async function createBadgeDocument(event: EventBadgeSettings) {
@@ -251,11 +240,14 @@ async function addBadgePage(pdf: PDFDocument, assets: BadgeAssets, participant: 
   const qr = await generateQr(participant.qrToken, {
     format: "png",
     size: QR_RENDER_PX,
-    margin: 1,
+    margin: 2,
     color: "000000",
     background: "ffffff",
   });
   const qrImage = await pdf.embedPng(qr.body);
+  // Compresse l'image tout de suite : sans cela pdf-lib garde les pixels de TOUS les QR en mémoire
+  // jusqu'à l'enregistrement (plus de 1 Go pour 500 badges).
+  await qrImage.embed();
   const qrSide = (layout.qr.size / 100) * BADGE_PAGE.widthPt;
   page.drawImage(qrImage, {
     x: (layout.qr.x / 100) * BADGE_PAGE.widthPt,
