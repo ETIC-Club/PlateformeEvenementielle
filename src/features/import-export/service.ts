@@ -6,6 +6,7 @@ import { getEvent } from "@/features/events/service";
 import {
   IMPORT_COLUMNS,
   IMPORT_MAX_ROWS,
+  type ExportQuery,
   type ImportReportDto,
 } from "@/features/import-export/schemas";
 import {
@@ -13,6 +14,7 @@ import {
   insertImportedParticipant,
 } from "@/features/import-export/queries";
 import { createParticipantSchema } from "@/features/participants/schemas";
+import { listAllParticipantsOfEvent } from "@/features/participants/service";
 import { isUniqueViolation } from "@/lib/db-errors";
 import { ValidationError } from "@/lib/errors";
 
@@ -167,4 +169,69 @@ export async function generateImportTemplate(eventId: string): Promise<Uint8Arra
   worksheet.getColumn("phone").numFmt = "@";
   const buffer = await workbook.xlsx.writeBuffer();
   return new Uint8Array(buffer);
+}
+
+const XLSX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const CSV_SEPARATOR = ";";
+const CSV_FORMULA_START = /^[=+\-@\t\r]/;
+const CSV_PHONE_LIKE = /^[+-]?[\d\s().-]+$/;
+
+/**
+ * Prépare une valeur pour le CSV : neutralise les formules (Excel exécute `=…`, `@…`, etc.) sauf
+ * pour les numéros comme `+213 555…`, puis met entre guillemets si besoin (RFC 4180).
+ */
+function toCsvCell(value: string | null) {
+  let text = value ?? "";
+  if (CSV_FORMULA_START.test(text) && !CSV_PHONE_LIKE.test(text)) text = `'${text}`;
+  if (/[";\r\n]/.test(text)) text = `"${text.replaceAll('"', '""')}"`;
+  return text;
+}
+
+export type ExportFile = {
+  body: Uint8Array<ArrayBuffer> | string;
+  contentType: string;
+  filename: string;
+};
+
+/**
+ * Exporte tous les participants de l'événement avec les colonnes de l'import : CSV (UTF-8 avec
+ * BOM, séparateur `;`, lisible par Excel en français) ou Excel. `NotFoundError` si l'événement
+ * n'existe pas.
+ */
+export async function exportParticipants(
+  eventId: string,
+  format: ExportQuery["format"],
+): Promise<ExportFile> {
+  const participants = await listAllParticipantsOfEvent(eventId);
+
+  if (format === "xlsx") {
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("Participants");
+    worksheet.columns = IMPORT_COLUMNS.map(({ key, header }) => ({ key, header, width: 24 }));
+    worksheet.getRow(1).font = { bold: true };
+    worksheet.getColumn("phone").numFmt = "@";
+    for (const participant of participants) {
+      worksheet.addRow(
+        Object.fromEntries(IMPORT_COLUMNS.map(({ key }) => [key, participant[key] ?? ""])),
+      );
+    }
+    const buffer = await workbook.xlsx.writeBuffer();
+    return {
+      body: new Uint8Array(buffer),
+      contentType: XLSX_CONTENT_TYPE,
+      filename: "participants.xlsx",
+    };
+  }
+
+  const lines = [
+    IMPORT_COLUMNS.map(({ header }) => toCsvCell(header)).join(CSV_SEPARATOR),
+    ...participants.map((participant) =>
+      IMPORT_COLUMNS.map(({ key }) => toCsvCell(participant[key])).join(CSV_SEPARATOR),
+    ),
+  ];
+  return {
+    body: `﻿${lines.join("\r\n")}\r\n`,
+    contentType: "text/csv; charset=utf-8",
+    filename: "participants.csv",
+  };
 }
