@@ -41,7 +41,7 @@ pnpm dlx shadcn@latest add button input label card table skeleton sidebar separa
 Points d'attention connus :
 
 - La CLI shadcn peut ne pas écrire le thème dans `src/app/globals.css` : vérifier que les variables (`--background`, `--sidebar`…) et les imports `tw-animate-css` et `shadcn/tailwind.css` y sont.
-- Elle peut ajouter un paquet parasite **`cn`** : le supprimer (`pnpm remove cn`). Il faut `clsx` et `tailwind-merge`.
+- Elle ajoute le paquet **`cn`** (publié par shadcn, remplace `clsx` + `tailwind-merge`) : le garder, les composants l'importent.
 - Ce style de shadcn utilise Base UI : on écrit `render={<Link … />}`, **pas** `asChild`.
 - Le hook généré `src/hooks/use-mobile.ts` déclenche une erreur ESLint (`setState` dans un effet) : le réécrire avec `useSyncExternalStore`.
 

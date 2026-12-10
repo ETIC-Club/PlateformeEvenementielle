@@ -26,7 +26,7 @@ export function QrScannerDemo() {
   const [last, ...older] = reads;
 
   return (
-    <main className="mx-auto w-full max-w-md space-y-4 p-4">
+    <div className="mx-auto w-full max-w-md space-y-4">
       <h1 className="text-xl font-semibold">Prototype de lecture QR</h1>
       <p className="text-sm opacity-75">
         Présentez un QR code devant la caméra : le texte lu s&apos;affiche ci-dessous. Rien
@@ -64,6 +64,6 @@ export function QrScannerDemo() {
           </ul>
         )}
       </section>
-    </main>
+    </div>
   );
 }
