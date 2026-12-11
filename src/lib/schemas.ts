@@ -3,8 +3,15 @@ import { fr } from "zod/locales";
 
 /** Briques Zod communes à toutes les features. */
 
-// Messages d'erreur par défaut de Zod en français (formulaires, API, rapport d'import).
-z.config(fr());
+// Messages d'erreur par défaut de Zod en français, avec une majuscule (formulaires, API, import).
+const french = fr().localeError;
+z.config({
+  localeError: (issue) => {
+    const result = french(issue);
+    const message = typeof result === "string" ? result : result?.message;
+    return message && message.charAt(0).toUpperCase() + message.slice(1);
+  },
+});
 
 export const idSchema = z.uuid();
 export const idParamsSchema = z.object({ id: idSchema });
