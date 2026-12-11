@@ -194,9 +194,9 @@ Langue : **code, tables et URLs en anglais ; textes affichés à l'utilisateur e
 - **Commentaires de travail** : `// TODO(<feature>): …` pour ce qui reste à faire, traçable par `grep`.
 - **Migrations** : générées par `pnpm db:generate` et committées. Ne jamais modifier une migration déjà mergée ; en créer une nouvelle. Le schéma (`src/db/schema.ts`) est un fichier sensible : toute modification passe par le project lead.
 
-## 7. Front : structure préparée, à implémenter par l'équipe front
+## 7. Front
 
-Le backend (auth, protection des pages, API) est en place ; **l'interface n'est volontairement pas faite** : les fichiers ci-dessous existent mais sont vides (commentaire `// TODO(ui|<feature>): implémenter`).
+La fondation est en place (connexion, menu, briques partagées) ; les pages restent à faire : chaque vue affiche « Page à implémenter ». **Le détail de chaque page est dans [FRONT.md](FRONT.md).**
 
 ### Plan du site (centré sur l'événement)
 
@@ -216,10 +216,9 @@ Le backend (auth, protection des pages, API) est en place ; **l'interface n'est 
 
 - **Menu** : admin = Tableau de bord, Événements, Scan, Comptes ; agent = Scan uniquement. Les droits viennent de `PAGE_ACCESS` (`src/lib/routes.ts`) ; tout ce qui est sous `/events` est réservé aux admins.
 - **Créer / gérer** une session de scan : onglet « Sessions » de l'événement (admin). **Scanner** : `/scan` (un agent n'a pas à naviguer dans l'administration) ; un bouton « Scanner » de l'onglet Sessions mène au même écran `/scan/[sessionId]`.
-- **Pages minces** : chaque `page.tsx` (et le `layout.tsx` de `/events/[id]`) ne contient qu'un import vers une vue de `features/<x>/components/`. **Tout le contenu vit dans la feature** : on ne touche pas aux `page.tsx`. Les vues (`events-view`, `event-shell`, `event-overview-view`, `participants-view`, `sessions-view`, `badges-view`, `scan-view`, `scan-session-view`, `dashboard-view`, `users-view`) et `login-form` renvoient `null` en attendant.
-- **Cadre des onglets** (`features/events/components/event-shell.tsx`) : fichier partagé à livrer **en premier** ; les onglets Participants, Sessions et QR & badges en dépendent.
-- **Groupes de routes** : `(app)` = pages connectées (le layout exige une session) ; `(app)/(admin)` = pages réservées aux admins ; `/scan` est dans `(app)` seul. Le layout `(app)/layout.tsx` attend la coque de l'application (menu latéral).
-- **Fichiers partagés à écrire** (vides pour l'instant) : `components/layout/app-sidebar.tsx`, `components/common/{data-table,state-views,page-header}.tsx`, `components/form/{form,text-field}.tsx`, `components/providers.tsx`, `lib/api-client.ts`. Chaque fichier décrit en commentaire ce qu'il doit contenir.
-- **Stack front décidée** : Tailwind + shadcn/ui (`pnpm dlx shadcn@latest init`), TanStack Query pour les données et le polling (`refetchInterval`), react-hook-form + `@hookform/resolvers` avec les schémas Zod des features (les mêmes que l'API). Ces paquets ne sont **pas encore installés** : la personne en charge de la tâche T1 (voir `docs/TASKS.md`) les ajoute.
+- **Pages minces** : chaque `page.tsx` (et le `layout.tsx` de `/events/[id]`) ne contient qu'un import vers une vue de `features/<x>/components/`. **Tout le contenu vit dans la feature** : on ne touche pas aux `page.tsx`.
+- **Cadre des onglets** (`features/events/components/event-shell.tsx`) : fichier partagé, à livrer en premier. Les pages des onglets s'ouvrent déjà par leur URL.
+- **Groupes de routes** : `(app)` = pages connectées (le layout exige une session et affiche le menu) ; `(app)/(admin)` = pages réservées aux admins ; `/scan` est dans `(app)` seul.
+- **Briques partagées** : `lib/api-client.ts`, `components/{common,form,ui,layout}/`, `components/providers.tsx`. Ne les modifiez pas sans accord.
+- **Stack front** : Tailwind + shadcn/ui (style Base UI), TanStack Query pour les données et le polling (`refetchInterval`), react-hook-form avec les schémas Zod des features (les mêmes que l'API).
 - **UI en français**, accessible au clavier, utilisable sur mobile (tester en largeur 375 px).
-- Pour tester les pages sans interface de connexion : `POST /api/auth/login` (cookie de session) puis ouvrir la page.
