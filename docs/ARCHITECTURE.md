@@ -149,25 +149,24 @@ export const GET = defineRoute<{ id: string }>(["admin", "agent"], async ({ para
 
 ## 4. `src/lib` — transverse
 
-| Fichier / dossier          | Rôle                                                                                   |
-| -------------------------- | -------------------------------------------------------------------------------------- |
-| `env.ts`                   | Variables d'environnement validées par Zod (`import { env }`)                          |
-| `errors.ts`                | `AppError` et sous-classes, codes d'erreur                                             |
-| `db-errors.ts`             | `isUniqueViolation(error)` : doublon PostgreSQL (23505) à convertir en `ConflictError` |
-| `permissions.ts`           | `ROLES`, `Role`, `assertRole`                                                          |
-| `pagination.ts`            | Schéma de pagination, `buildMeta`, `toLimitOffset`                                     |
-| `api/response.ts`          | `ok`, `created`, `paginated`, `noContent`, types `ApiResponse<T>`                      |
-| `api/parse.ts`             | `parseBody`, `parseQuery`, `parseParams`                                               |
-| `api/define-route.ts`      | `defineRoute`, `definePublicRoute`                                                     |
-| `schemas.ts`               | Briques Zod communes (id, date, email, fichier, `atLeastOneField`)                     |
-| `constants.ts`             | Types de sessions de scan (sans import, partagé DB + front)                            |
-| `mock.ts`, `mock-files.ts` | Outils des stubs d'API — à supprimer à la fin                                          |
-| `auth/auth.ts`             | Config Better Auth (serveur uniquement, non exposée en HTTP)                           |
-| `auth/session.ts`          | `getCurrentUser()` : utilisateur de la session, ou `null`                              |
-| `auth/page-guard.ts`       | `requirePageUser(roles?)` pour pages et layouts                                        |
-| `routes.ts`                | Accès aux pages par rôle, page d'accueil de chaque rôle                                |
-| `api-client.ts`            | _(vide, à écrire par l'équipe front)_ client HTTP du front pour `/api/*`               |
-| `storage/` _(étape 5)_     | Abstraction de stockage de fichiers (Vercel Blob)                                      |
+| Fichier / dossier      | Rôle                                                                                   |
+| ---------------------- | -------------------------------------------------------------------------------------- |
+| `env.ts`               | Variables d'environnement validées par Zod (`import { env }`)                          |
+| `errors.ts`            | `AppError` et sous-classes, codes d'erreur                                             |
+| `db-errors.ts`         | `isUniqueViolation(error)` : doublon PostgreSQL (23505) à convertir en `ConflictError` |
+| `permissions.ts`       | `ROLES`, `Role`, `assertRole`                                                          |
+| `pagination.ts`        | Schéma de pagination, `buildMeta`, `toLimitOffset`                                     |
+| `api/response.ts`      | `ok`, `created`, `paginated`, `noContent`, types `ApiResponse<T>`                      |
+| `api/parse.ts`         | `parseBody`, `parseQuery`, `parseParams`                                               |
+| `api/define-route.ts`  | `defineRoute`, `definePublicRoute`                                                     |
+| `schemas.ts`           | Briques Zod communes (id, date, email, fichier, `atLeastOneField`)                     |
+| `constants.ts`         | Types de sessions de scan (sans import, partagé DB + front)                            |
+| `auth/auth.ts`         | Config Better Auth (serveur uniquement, non exposée en HTTP)                           |
+| `auth/session.ts`      | `getCurrentUser()` : utilisateur de la session, ou `null`                              |
+| `auth/page-guard.ts`   | `requirePageUser(roles?)` pour pages et layouts                                        |
+| `routes.ts`            | Accès aux pages par rôle, page d'accueil de chaque rôle                                |
+| `api-client.ts`        | Client HTTP du front pour `/api/*` (toute erreur devient une `ApiError` en français)   |
+| `storage/` _(étape 5)_ | Abstraction de stockage de fichiers (Vercel Blob)                                      |
 
 **Authentification** : Better Auth (identifiant / mot de passe, sessions en cookie `HttpOnly`). Utilisateur courant : `getCurrentUser()` (`lib/auth/session.ts`), qui relit la session en base à chaque appel : un compte supprimé ou rétrogradé perd ses droits immédiatement. Un cookie signé de 5 min sert seulement au proxy pour rediriger vite selon le rôle. Les comptes de dev viennent de `pnpm db:seed`.
 
@@ -196,7 +195,7 @@ Langue : **code, tables et URLs en anglais ; textes affichés à l'utilisateur e
 
 ## 7. Front
 
-La fondation est en place (connexion, menu, briques partagées) ; les pages restent à faire : chaque vue affiche « Page à implémenter ». **Le détail de chaque page est dans [FRONT.md](FRONT.md).**
+Toutes les pages sont faites. **Le détail de chaque page est dans [FRONT.md](FRONT.md).**
 
 ### Plan du site (centré sur l'événement)
 
