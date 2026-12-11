@@ -1,6 +1,10 @@
 import { z } from "zod";
+import { fr } from "zod/locales";
 
 /** Briques Zod communes à toutes les features. */
+
+// Messages d'erreur par défaut de Zod en français (formulaires, API, rapport d'import).
+z.config(fr());
 
 export const idSchema = z.uuid();
 export const idParamsSchema = z.object({ id: idSchema });
