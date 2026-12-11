@@ -8,16 +8,16 @@ Plateforme web pour le club : gérer des **événements** et leurs **participant
 
 ## 2. Stack
 
-| Domaine         | Choix                                                                            |
-| --------------- | -------------------------------------------------------------------------------- |
-| Framework       | Next.js 16 (App Router), React 19, TypeScript **strict**                         |
-| Base de données | PostgreSQL + Drizzle ORM (`drizzle-kit` pour les migrations)                     |
-| Validation      | Zod 4 — **un seul schéma** partagé entre l'API et les formulaires                |
-| Auth            | Better Auth (identifiant / mot de passe, rôles `admin` / `agent`)                |
-| Fichiers        | Abstraction `lib/storage` → Vercel Blob (jamais d'écriture sur le disque)        |
-| UI (à venir)    | Tailwind + shadcn/ui, TanStack Query, react-hook-form — **pas encore installés** |
-| Qualité         | ESLint + Prettier, pnpm                                                          |
-| Déploiement     | Vercel                                                                           |
+| Domaine         | Choix                                                                     |
+| --------------- | ------------------------------------------------------------------------- |
+| Framework       | Next.js 16 (App Router), React 19, TypeScript **strict**                  |
+| Base de données | PostgreSQL + Drizzle ORM (`drizzle-kit` pour les migrations)              |
+| Validation      | Zod 4 — **un seul schéma** partagé entre l'API et les formulaires         |
+| Auth            | Better Auth (identifiant / mot de passe, rôles `admin` / `agent`)         |
+| Fichiers        | Abstraction `lib/storage` → Vercel Blob (jamais d'écriture sur le disque) |
+| UI              | Tailwind + shadcn/ui (Base UI), TanStack Query, react-hook-form           |
+| Qualité         | ESLint + Prettier, pnpm                                                   |
+| Déploiement     | Vercel                                                                    |
 
 > **Next.js 16 diffère de ce que vous (et l'IA) connaissez** : `middleware` s'appelle `proxy`, etc. Avant d'utiliser une API Next.js, lisez le guide correspondant dans `node_modules/next/dist/docs/` (voir `AGENTS.md`).
 

@@ -146,7 +146,9 @@ Fonction pure (pas de base, pas de Next) : prend le token et les options (taille
 - **T12 Badges** _(après T2, T7)_ : fond (`PUT` / `DELETE badge-background` via `getStorage()`), mise en page (`GET` / `PUT` / `DELETE badge-layout`, colonne `events.badge_layout`), PDF unitaire et en lot (500 max) qui place le QR et les textes selon la mise en page (`badgeLayoutSchema`, format A6). Bibliothèque PDF à valider. Nécessite le token Vercel Blob.
 - **T13 API statistiques** _(après T4)_ : inscrits, scannés (au moins une session), taux entre 0 et 1, détail par session, vue d'ensemble.
 
-### Pages front _(après T1 ; elles utilisent les stubs en attendant le backend)_
+### Pages front _(après T1)_
+
+Le détail de chaque page (API, indispensable, pièges, exemples) est dans [FRONT.md](FRONT.md).
 
 - **F1 Événements** : liste (`/events`), création / modification / suppression avec confirmation, et le **cadre à onglets** `event-shell.tsx` + onglet Aperçu (`/events/[id]`) avec les statistiques. **À livrer en premier : les onglets F2, F4, F7 en dépendent.**
 - **F2 Onglet Participants** : tableau, recherche, filtres, formulaire, bouton d'export, UI d'import (aperçu en dry-run, puis rapport d'erreurs).
