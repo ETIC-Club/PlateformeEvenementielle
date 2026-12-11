@@ -1,0 +1,300 @@
+"use client";
+
+// Mise en page des badges : champs numériques et aperçu en direct. « Enregistrer » envoie
+// l'objet complet ; « Revenir au défaut » efface la mise en page de l'événement.
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { RotateCcwIcon } from "lucide-react";
+import { useId } from "react";
+import { Controller, useWatch, type Path, type UseFormReturn } from "react-hook-form";
+import { toast } from "sonner";
+import type { z } from "zod";
+
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { ErrorState, LoadingState } from "@/components/common/state-views";
+import { Form, useZodForm } from "@/components/form/form";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { BadgePreview } from "@/features/badges/components/badge-preview";
+import {
+  badgeLayoutSchema,
+  DEFAULT_BADGE_LAYOUT,
+  type BadgeLayout,
+  type BadgeLayoutDto,
+} from "@/features/badges/schemas";
+import type { EventDto } from "@/features/events/schemas";
+import type { ParticipantDto } from "@/features/participants/schemas";
+import { api } from "@/lib/api-client";
+
+type LayoutForm = UseFormReturn<z.input<typeof badgeLayoutSchema>, unknown, BadgeLayout>;
+
+const TEXT_ELEMENTS = [
+  { key: "name", label: "Nom (prénom et nom)" },
+  { key: "organization", label: "Organisation" },
+  { key: "jobTitle", label: "Poste" },
+] as const;
+
+const ALIGN_ITEMS = [
+  { value: "left", label: "À gauche" },
+  { value: "center", label: "Centré" },
+  { value: "right", label: "À droite" },
+];
+
+export function LayoutEditor({ eventId }: { eventId: string }) {
+  const query = useQuery({
+    queryKey: ["events", eventId, "badge-layout"],
+    queryFn: ({ signal }) =>
+      api.get<BadgeLayoutDto>(`/api/events/${eventId}/badge-layout`, undefined, signal),
+  });
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>
+          <h2>Mise en page</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        {query.isLoading ? (
+          <LoadingState />
+        ) : !query.data ? (
+          <ErrorState error={query.error} onRetry={() => query.refetch()} />
+        ) : (
+          <LayoutFields key={eventId} eventId={eventId} initial={query.data} />
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function LayoutFields({ eventId, initial }: { eventId: string; initial: BadgeLayoutDto }) {
+  const queryClient = useQueryClient();
+  const form = useZodForm(badgeLayoutSchema, { defaultValues: initial.layout });
+  const layout = useWatch({ control: form.control }) as BadgeLayout;
+  const { data: event } = useQuery({
+    queryKey: ["events", eventId],
+    queryFn: ({ signal }) => api.get<EventDto>(`/api/events/${eventId}`, undefined, signal),
+  });
+  const participants = useQuery({
+    queryKey: ["events", eventId, "participants", { page: 1, q: "" }],
+    queryFn: ({ signal }) =>
+      api.getPage<ParticipantDto>(
+        `/api/events/${eventId}/participants`,
+        { page: 1, q: "" },
+        signal,
+      ),
+  });
+  const url = `/api/events/${eventId}/badge-layout`;
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: ["events", eventId, "badge-layout"] });
+
+  async function save(values: BadgeLayout) {
+    await api.put(url, values);
+    await refresh();
+    form.reset(values);
+    toast.success("Mise en page enregistrée");
+  }
+
+  async function restoreDefault() {
+    await api.delete(url);
+    await refresh();
+    form.reset(DEFAULT_BADGE_LAYOUT);
+    toast.success("Mise en page par défaut rétablie");
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
+      <div className="lg:sticky lg:top-4 lg:self-start">
+        <BadgePreview
+          layout={layout}
+          backgroundUrl={event?.badgeBackgroundUrl}
+          sample={participants.data?.items[0]}
+        />
+        <p className="text-muted-foreground mt-2 text-center text-sm">
+          Positions en % du badge, depuis le coin haut-gauche.
+        </p>
+      </div>
+
+      <div className="space-y-3">
+        <Form form={form} onSubmit={save} submitLabel="Enregistrer la mise en page">
+          <fieldset className="space-y-2">
+            <legend className="mb-2 font-medium">QR code</legend>
+            <div className="grid grid-cols-3 gap-2">
+              <NumberField form={form} name="qr.x" label="Gauche %" />
+              <NumberField form={form} name="qr.y" label="Haut %" />
+              <NumberField form={form} name="qr.size" label="Taille %" />
+            </div>
+          </fieldset>
+          {TEXT_ELEMENTS.map(({ key, label }) => (
+            <TextElementFields
+              key={key}
+              form={form}
+              element={key}
+              label={label}
+              visible={layout[key].visible}
+            />
+          ))}
+        </Form>
+        <ConfirmDialog
+          title="Revenir à la mise en page par défaut ?"
+          description="Vos réglages de positions, tailles et couleurs pour cet événement sont effacés."
+          confirmLabel="Revenir au défaut"
+          onConfirm={restoreDefault}
+          trigger={
+            <Button
+              variant="outline"
+              className="w-full"
+              disabled={initial.isDefault && !form.formState.isDirty}
+            />
+          }
+        >
+          <RotateCcwIcon aria-hidden />
+          Revenir au défaut
+        </ConfirmDialog>
+      </div>
+    </div>
+  );
+}
+
+function TextElementFields({
+  form,
+  element,
+  label,
+  visible,
+}: {
+  form: LayoutForm;
+  element: (typeof TEXT_ELEMENTS)[number]["key"];
+  label: string;
+  visible: boolean;
+}) {
+  const alignId = useId();
+  const colorId = useId();
+  return (
+    <fieldset className="space-y-2 border-t pt-3">
+      <legend className="sr-only">{label}</legend>
+      <div className="flex items-center justify-between gap-2">
+        <p aria-hidden className="font-medium">
+          {label}
+        </p>
+        <Controller
+          control={form.control}
+          name={`${element}.visible`}
+          render={({ field }) => (
+            <Switch
+              checked={field.value}
+              onCheckedChange={field.onChange}
+              aria-label={`Afficher : ${label}`}
+            />
+          )}
+        />
+      </div>
+      {visible && (
+        <>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <NumberField form={form} name={`${element}.x`} label="Gauche %" />
+            <NumberField form={form} name={`${element}.y`} label="Haut %" />
+            <NumberField form={form} name={`${element}.width`} label="Largeur %" />
+            <NumberField form={form} name={`${element}.fontSize`} label="Police (pt)" />
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="space-y-1">
+              <Label htmlFor={colorId} className="text-xs">
+                Couleur
+              </Label>
+              <Controller
+                control={form.control}
+                name={`${element}.color`}
+                render={({ field }) => (
+                  // Le champ couleur donne « #rrggbb » ; l'API veut la valeur sans « # ».
+                  <input
+                    id={colorId}
+                    type="color"
+                    value={`#${field.value}`}
+                    onChange={(e) => field.onChange(e.target.value.slice(1))}
+                    className="border-input block h-8 w-14 cursor-pointer rounded-lg border bg-transparent p-1"
+                  />
+                )}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor={alignId} className="text-xs">
+                Alignement
+              </Label>
+              <Controller
+                control={form.control}
+                name={`${element}.align`}
+                render={({ field }) => (
+                  <Select items={ALIGN_ITEMS} value={field.value} onValueChange={field.onChange}>
+                    <SelectTrigger id={alignId} className="w-32">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ALIGN_ITEMS.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </div>
+            <Controller
+              control={form.control}
+              name={`${element}.bold`}
+              render={({ field }) => (
+                <label className="flex h-8 items-center gap-2">
+                  <Checkbox checked={field.value} onCheckedChange={field.onChange} />
+                  Gras
+                </label>
+              )}
+            />
+          </div>
+        </>
+      )}
+    </fieldset>
+  );
+}
+
+function NumberField({
+  form,
+  name,
+  label,
+}: {
+  form: LayoutForm;
+  name: Path<BadgeLayout>;
+  label: string;
+}) {
+  const id = useId();
+  const { error } = form.getFieldState(name, form.formState);
+  return (
+    <div className="space-y-1">
+      <Label htmlFor={id} className="text-xs">
+        {label}
+      </Label>
+      <Input
+        id={id}
+        type="number"
+        inputMode="decimal"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${id}-error` : undefined}
+        {...form.register(name, { valueAsNumber: true })}
+      />
+      {error && (
+        <p id={`${id}-error`} className="text-destructive text-xs">
+          {error.message}
+        </p>
+      )}
+    </div>
+  );
+}
