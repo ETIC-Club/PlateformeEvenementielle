@@ -44,8 +44,8 @@ export const createUserSchema = z.object({
     .pipe(
       z
         .string()
-        .min(3)
-        .max(32)
+        .min(3, "3 caractères minimum")
+        .max(32, "32 caractères maximum")
         .regex(/^[a-z0-9._-]+$/, "Lettres, chiffres, . _ - uniquement"),
     ),
   password: passwordSchema,
