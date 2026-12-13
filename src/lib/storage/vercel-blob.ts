@@ -1,6 +1,7 @@
 import { del, put } from "@vercel/blob";
 
 import { env } from "@/lib/env";
+import { AppError } from "@/lib/errors";
 
 import type { PutOptions, StorageProvider, StoredFile } from "./types";
 
@@ -9,8 +10,10 @@ export class VercelBlobStorage implements StorageProvider {
   private get token(): string {
     const token = env.BLOB_READ_WRITE_TOKEN;
     if (!token) {
-      throw new Error(
-        "BLOB_READ_WRITE_TOKEN manquant : créez un Blob store sur Vercel et ajoutez le token dans .env.local (voir README > Stockage).",
+      // AppError : le message arrive tel quel à l'administrateur (sinon « Erreur interne du serveur »).
+      throw new AppError(
+        "INTERNAL_ERROR",
+        "Le stockage des fichiers n'est pas configuré : la variable BLOB_READ_WRITE_TOKEN est absente (voir README, « Stockage des fichiers »).",
       );
     }
     return token;
