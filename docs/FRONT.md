@@ -412,9 +412,9 @@ async function handleScan(token: string) {
 1. « Tous les badges (PDF) » (`postForFile`) et « Tous les QR (ZIP) » (lien).
 2. Fond : envoi (PNG ou JPEG, 5 Mo max, `api.upload(…, { method: "PUT" })`), suppression.
 3. Participants (avec recherche) : liens « QR » (`?download=true`) et « Badge » (nouvel onglet).
-4. Mise en page : des **champs numériques** et un aperçu. QR : `x`, `y`, `size`. Chaque texte : visible, `x`, `y`, `width`, taille, couleur, alignement, gras. « Enregistrer » envoie l'objet complet (`PUT`) ; « Revenir au défaut » (`DELETE`).
+4. Mise en page : un aperçu où l'on **glisse** le QR et les textes (poignée du QR : sa taille ; poignée d'un texte : sa largeur ; flèches du clavier pour affiner), et des **champs numériques** pour les valeurs exactes. QR : `x`, `y`, `size`. Chaque texte : visible, `x`, `y`, `width`, taille, couleur, alignement, gras. « Enregistrer » envoie l'objet complet (`PUT`) ; « Revenir au défaut » (`DELETE`). Le glisser-déposer est dans `badge-drag-layer.tsx`.
 
-**Si le temps le permet** : glisser-déposer dans l'aperçu, options des QR (la taille 256 px par défaut suffit).
+**Si le temps le permet** : options des QR (la taille 256 px par défaut suffit).
 
 **Champs numériques** : n'utilisez pas `TextField`, qui envoie du texte.
 
