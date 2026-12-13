@@ -1,10 +1,11 @@
 "use client";
 
-// Mise en page des badges : champs numériques et aperçu en direct. « Enregistrer » envoie
-// l'objet complet ; « Revenir au défaut » efface la mise en page de l'événement.
+// Mise en page des badges : on glisse les éléments sur l'aperçu ou on tape les valeurs dans
+// les champs (les deux modifient le même formulaire). « Enregistrer » envoie l'objet complet ;
+// « Revenir au défaut » efface la mise en page de l'événement.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RotateCcwIcon } from "lucide-react";
-import { useId } from "react";
+import { useId, useRef, useState } from "react";
 import { Controller, useWatch, type Path, type UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
 import type { z } from "zod";
@@ -25,6 +26,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import {
+  BadgeDragLayer,
+  type LayoutKey,
+  type LayoutPatch,
+} from "@/features/badges/components/badge-drag-layer";
 import { BadgePreview } from "@/features/badges/components/badge-preview";
 import {
   badgeLayoutSchema,
@@ -81,6 +87,8 @@ function LayoutFields({ eventId, initial }: { eventId: string; initial: BadgeLay
   const queryClient = useQueryClient();
   const form = useZodForm(badgeLayoutSchema, { defaultValues: initial.layout });
   const layout = useWatch({ control: form.control }) as BadgeLayout;
+  const previewRef = useRef<HTMLDivElement>(null);
+  const [selected, setSelected] = useState<LayoutKey | null>(null);
   const { data: event } = useQuery({
     queryKey: ["events", eventId],
     queryFn: ({ signal }) => api.get<EventDto>(`/api/events/${eventId}`, undefined, signal),
@@ -97,6 +105,18 @@ function LayoutFields({ eventId, initial }: { eventId: string; initial: BadgeLay
   const url = `/api/events/${eventId}/badge-layout`;
   const refresh = () =>
     queryClient.invalidateQueries({ queryKey: ["events", eventId, "badge-layout"] });
+
+  /** Un geste sur l'aperçu écrit dans les mêmes champs que le formulaire. */
+  function applyGesture(key: LayoutKey, patch: LayoutPatch) {
+    const names: Path<BadgeLayout>[] = [];
+    for (const [field, value] of Object.entries(patch)) {
+      if (value === undefined) continue;
+      const name = `${key}.${field}` as Path<BadgeLayout>;
+      form.setValue(name, value as never, { shouldDirty: true });
+      names.push(name);
+    }
+    void form.trigger(names); // efface une erreur devenue fausse
+  }
 
   async function save(values: BadgeLayout) {
     await api.put(url, values);
@@ -116,12 +136,22 @@ function LayoutFields({ eventId, initial }: { eventId: string; initial: BadgeLay
     <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
       <div className="lg:sticky lg:top-4 lg:self-start">
         <BadgePreview
+          ref={previewRef}
           layout={layout}
           backgroundUrl={event?.badgeBackgroundUrl}
           sample={participants.data?.items[0]}
-        />
+        >
+          <BadgeDragLayer
+            layout={layout}
+            pageRef={previewRef}
+            selected={selected}
+            onSelect={setSelected}
+            onChange={applyGesture}
+          />
+        </BadgePreview>
         <p className="text-muted-foreground mt-2 text-center text-sm">
-          Positions en % du badge, depuis le coin haut-gauche.
+          Glissez le QR et les textes pour les placer. La poignée change la taille du QR ou la
+          largeur d&apos;un texte. Flèches du clavier pour affiner (Maj : plus vite).
         </p>
       </div>
 
@@ -285,6 +315,7 @@ function NumberField({
       <Input
         id={id}
         type="number"
+        step="any"
         inputMode="decimal"
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
