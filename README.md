@@ -73,7 +73,7 @@ docker compose down              # arrêter (les données restent dans le volume
 docker compose down -v           # arrêter ET supprimer la base
 ```
 
-Les valeurs par défaut sont des valeurs de **développement**. Pour les changer, créez un fichier `.env` (non commité) à la racine : `BETTER_AUTH_SECRET`, `BLOB_READ_WRITE_TOKEN` (upload du fond de badge), `APP_PORT` (défaut 3000), `DB_PORT` (défaut 5432). Après un `git pull`, relancez `docker compose up -d --build` : l'image est reconstruite et les nouvelles migrations sont appliquées. Pour le développement avec rechargement à chaud, gardez `pnpm dev`. Vous pouvez le pointer vers la base Docker (`DATABASE_URL=postgresql://postgres:postgres@localhost:5432/plateforme_evenementielle`). La production reste sur Vercel.
+Avant le premier lancement, créez un fichier `.env` (non commité) à la racine avec au minimum `BETTER_AUTH_SECRET=<32 caractères ou plus>` (`openssl rand -base64 32`). Variables optionnelles : `BETTER_AUTH_URL`, `POSTGRES_PASSWORD`, `BLOB_READ_WRITE_TOKEN` (upload du fond de badge), `APP_PORT` (défaut 3000) : voir l'en-tête de `docker-compose.yml`. La base n'est pas exposée hors de Docker. Après un `git pull`, relancez `docker compose up -d --build` : l'image est reconstruite et les nouvelles migrations sont appliquées. Pour le développement avec rechargement à chaud, gardez `pnpm dev`.
 
 ### Migrer et seeder la base
 
@@ -123,8 +123,25 @@ Pour changer de fournisseur, il suffit d'écrire une nouvelle classe qui implém
    DATABASE_URL="<url de production>" pnpm db:migrate
    ```
    Elles ne tournent pas automatiquement au déploiement.
-5. **Premier compte administrateur** : `pnpm db:seed` est interdit en production (il efface les données). La création du premier admin en production reste **à décider** (voir la liste des points ouverts dans le récapitulatif de l'étape 6).
+5. **Premier compte administrateur** : `pnpm db:seed` est interdit en production (il efface les données). Utilisez `src/db/create-admin.ts`, qui crée un seul admin sans toucher au reste :
+   ```bash
+   DATABASE_URL="<url de production>" ADMIN_PASSWORD="<mot de passe>" pnpm exec tsx src/db/create-admin.ts <identifiant> "Nom affiché"
+   ```
+   Les autres comptes (agents, admins) se créent ensuite depuis la page **Comptes** (`/users`).
 6. Vérifiez : `GET https://<votre-domaine>/api/health` → `{ "ok": true, "data": { "status": "ok" } }`, puis la connexion.
+
+## Déployer avec Docker (Dokploy, VPS…)
+
+1. **Dokploy** : créez un service **Docker Compose** qui pointe sur ce dépôt (fichier `docker-compose.yml`).
+2. **Environment** : `BETTER_AUTH_SECRET` (un secret **différent** de celui du développement), `BETTER_AUTH_URL` (`https://<votre-domaine>`), `POSTGRES_PASSWORD` (lettres et chiffres), `BLOB_READ_WRITE_TOKEN`, et `APP_PORT=3010` (Dokploy occupe déjà le port 3000 de la machine).
+3. **Domains** : service `app`, port **3000**, HTTPS activé (obligatoire pour la caméra du scan).
+4. **Deploy** : les migrations s'appliquent automatiquement avant le démarrage de l'application.
+5. **Premier compte administrateur** : ouvrez le terminal du conteneur `app` dans Dokploy, puis :
+   ```sh
+   ADMIN_PASSWORD='<mot de passe>' pnpm exec tsx src/db/create-admin.ts <identifiant> "Nom affiché"
+   ```
+   Les agents se créent ensuite depuis la page **Comptes** (`/users`).
+6. Vérifiez : `GET https://<votre-domaine>/api/health`, puis la connexion.
 
 ## Structure
 

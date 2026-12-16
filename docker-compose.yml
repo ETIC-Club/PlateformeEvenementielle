@@ -1,32 +1,36 @@
-# Lancer tout le projet : `docker compose up --build`  →  http://localhost:3000
-# Données de démo (efface la base !) : `docker compose run --rm seed`
-# Les valeurs ci-dessous sont des valeurs de DÉVELOPPEMENT. Pour les changer, créez un fichier `.env`
-# à côté de ce fichier (non commité) : BETTER_AUTH_SECRET=..., BLOB_READ_WRITE_TOKEN=..., APP_PORT=...
+# Lance tout le projet : PostgreSQL, migrations, puis l'application (`next start`).
+#   docker compose up -d --build      → http://localhost:3000
+#   docker compose run --rm seed      → données de démo (EFFACE LA BASE, jamais en production)
+#
+# Variables, dans un fichier `.env` à côté de ce fichier (onglet « Environment » sur Dokploy) :
+#   BETTER_AUTH_SECRET     OBLIGATOIRE, 32 caractères minimum : openssl rand -base64 32
+#   BETTER_AUTH_URL        URL publique (défaut http://localhost:3000), ex. https://evenements.mon-club.dz
+#   POSTGRES_PASSWORD      mot de passe de la base (défaut postgres), lettres et chiffres uniquement
+#   BLOB_READ_WRITE_TOKEN  token Vercel Blob, pour l'upload du fond de badge
+#   APP_PORT               port de la machine (défaut 3000) ; sur Dokploy, mettre un port libre (ex. 3010)
+#                          car Dokploy occupe déjà le 3000. Le domaine, lui, pointe sur le service `app`, port 3000.
 
 name: plateforme-evenementielle
 
 x-app: &app
   image: plateforme-evenementielle:local
   build: .
-  # Variables optionnelles (BLOB_READ_WRITE_TOKEN…) : lues dans `.env` s'il existe.
-  # Les valeurs de `environment` ci-dessous restent prioritaires.
   env_file:
     - path: .env
       required: false
   environment: &app-env
-    DATABASE_URL: postgresql://postgres:postgres@db:5432/plateforme_evenementielle
-    BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-secret-change-me-change-me-change-me}
+    DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/plateforme_evenementielle
+    BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Définissez BETTER_AUTH_SECRET dans .env (32 caractères minimum)}
     BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
 
 services:
+  # Base non exposée : seuls les conteneurs du projet y accèdent.
   db:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: plateforme_evenementielle
-    ports:
-      - "${DB_PORT:-5432}:5432" # pour `pnpm db:studio` ou `pnpm dev` hors Docker
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -34,6 +38,7 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+    restart: unless-stopped
 
   # Applique les migrations puis s'arrête ; l'app démarre seulement si elles ont réussi.
   migrate:
@@ -46,7 +51,8 @@ services:
   app:
     <<: *app
     ports:
-      - "${APP_PORT:-3000}:3000"
+      # Limité à la machine elle-même : en production, le trafic passe par le reverse proxy (HTTPS).
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
     depends_on:
       migrate:
         condition: service_completed_successfully
