@@ -61,6 +61,20 @@ Comptes créés par le seed : `admin` (administrateur) et `agent` (agent de scan
 
 > L'interface n'est pas encore développée (c'est une tâche de l'équipe) : en attendant, l'API se teste avec `curl` après `POST /api/auth/login` — voir `Guide.md` §7.
 
+### Avec Docker (sans installer Node ni PostgreSQL)
+
+Seul **Docker Desktop** est nécessaire. `docker-compose.yml` lance PostgreSQL, applique les migrations, puis démarre l'application en mode production (`next start`) :
+
+```bash
+docker compose up -d --build     # http://localhost:3000
+docker compose run --rm seed     # données de démo + comptes admin / agent (efface la base !)
+docker compose logs -f app       # suivre les logs
+docker compose down              # arrêter (les données restent dans le volume)
+docker compose down -v           # arrêter ET supprimer la base
+```
+
+Les valeurs par défaut sont des valeurs de **développement**. Pour les changer, créez un fichier `.env` (non commité) à la racine : `BETTER_AUTH_SECRET`, `BLOB_READ_WRITE_TOKEN` (upload du fond de badge), `APP_PORT` (défaut 3000), `DB_PORT` (défaut 5432). Après un `git pull`, relancez `docker compose up -d --build` : l'image est reconstruite et les nouvelles migrations sont appliquées. Pour le développement avec rechargement à chaud, gardez `pnpm dev`. Vous pouvez le pointer vers la base Docker (`DATABASE_URL=postgresql://postgres:postgres@localhost:5432/plateforme_evenementielle`). La production reste sur Vercel.
+
 ### Migrer et seeder la base
 
 | Commande           | Effet                                                                                                 |

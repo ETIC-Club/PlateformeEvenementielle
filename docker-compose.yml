@@ -1,0 +1,70 @@
+# Lancer tout le projet : `docker compose up --build`  →  http://localhost:3000
+# Données de démo (efface la base !) : `docker compose run --rm seed`
+# Les valeurs ci-dessous sont des valeurs de DÉVELOPPEMENT. Pour les changer, créez un fichier `.env`
+# à côté de ce fichier (non commité) : BETTER_AUTH_SECRET=..., BLOB_READ_WRITE_TOKEN=..., APP_PORT=...
+
+name: plateforme-evenementielle
+
+x-app: &app
+  image: plateforme-evenementielle:local
+  build: .
+  # Variables optionnelles (BLOB_READ_WRITE_TOKEN…) : lues dans `.env` s'il existe.
+  # Les valeurs de `environment` ci-dessous restent prioritaires.
+  env_file:
+    - path: .env
+      required: false
+  environment: &app-env
+    DATABASE_URL: postgresql://postgres:postgres@db:5432/plateforme_evenementielle
+    BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-secret-change-me-change-me-change-me}
+    BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: plateforme_evenementielle
+    ports:
+      - "${DB_PORT:-5432}:5432" # pour `pnpm db:studio` ou `pnpm dev` hors Docker
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d plateforme_evenementielle"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Applique les migrations puis s'arrête ; l'app démarre seulement si elles ont réussi.
+  migrate:
+    <<: *app
+    command: ["pnpm", "db:migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    ports:
+      - "${APP_PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Pas lancé par `up` : `docker compose run --rm seed`
+  seed:
+    <<: *app
+    profiles: [seed]
+    command: ["pnpm", "db:seed"]
+    environment:
+      <<: *app-env
+      NODE_ENV: development # le seed refuse de tourner en production
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-Admin123!}
+      SEED_AGENT_PASSWORD: ${SEED_AGENT_PASSWORD:-Agent123!}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:

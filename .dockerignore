@@ -1,0 +1,21 @@
+# Jamais dans l'image : dépendances locales, builds, secrets, Git.
+node_modules
+.next
+.git
+.vercel
+coverage
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+.pnpm-debug.log*
+package-lock.json
+
+# Fichiers d'environnement (les variables sont passées par docker compose)
+.env*
+!.env.example
+env.download
+
+# Docker lui-même
+Dockerfile
+docker-compose.yml
+.dockerignore
