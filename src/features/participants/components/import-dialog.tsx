@@ -1,6 +1,6 @@
 "use client";
 
-// Import Excel en trois temps : modèle, aperçu (`dryRun`, rien n'est enregistré), import.
+// Import Excel / CSV en trois temps : modèle, aperçu (`dryRun`, rien n'est enregistré), import.
 import { useQueryClient } from "@tanstack/react-query";
 import { AlertCircleIcon, CircleCheckIcon, DownloadIcon, UploadIcon } from "lucide-react";
 import { useState } from "react";
@@ -31,9 +31,9 @@ export function ImportDialog({ eventId }: { eventId: string }) {
       </DialogTrigger>
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Importer depuis Excel</DialogTitle>
+          <DialogTitle>Importer depuis Excel ou CSV</DialogTitle>
           <DialogDescription>
-            Fichier .xlsx de 2 000 lignes au maximum. Un aperçu s&apos;affiche avant
+            Fichier .xlsx ou .csv de 2 000 lignes au maximum. Un aperçu s&apos;affiche avant
             l&apos;enregistrement.
           </DialogDescription>
         </DialogHeader>
@@ -91,11 +91,11 @@ function ImportSteps({ eventId, onClose }: { eventId: string; onClose: () => voi
           Télécharger le modèle
         </a>
         <div className="space-y-2">
-          <Label htmlFor="import-file">Votre fichier rempli (.xlsx)</Label>
+          <Label htmlFor="import-file">Votre fichier rempli (.xlsx ou .csv)</Label>
           <Input
             id="import-file"
             type="file"
-            accept=".xlsx"
+            accept=".xlsx,.csv"
             disabled={pending}
             onChange={(e) => {
               const selected = e.target.files?.[0];

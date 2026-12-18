@@ -43,7 +43,7 @@ Tous les endpoints sont implémentés. Il faut être **connecté** : dans le nav
 | participants  | `GET /api/participants/:id`                        | A      | Détail                                |
 | participants  | `PATCH /api/participants/:id`                      | A      | Modifier                              |
 | participants  | `DELETE /api/participants/:id`                     | A      | Supprimer                             |
-| import-export | `POST /api/events/:id/participants/import`         | A      | Import Excel + rapport                |
+| import-export | `POST /api/events/:id/participants/import`         | A      | Import Excel / CSV + rapport          |
 | import-export | `GET /api/events/:id/participants/import/template` | A      | Modèle Excel vide                     |
 | import-export | `GET /api/events/:id/participants/export`          | A      | Export CSV / Excel                    |
 | qr            | `GET /api/participants/:id/qr`                     | A      | Image QR (taille, couleurs)           |
@@ -157,11 +157,11 @@ Schémas : `features/participants/schemas.ts`. Le `qrToken` n'est visible que pa
 
 Schémas : `features/import-export/schemas.ts` (contient `IMPORT_COLUMNS`, la définition des colonnes).
 
-**Format du fichier** : `.xlsx`, première feuille, 1re ligne = en-têtes : `Prénom` · `Nom` · `Email` · `Téléphone` · `Organisation` · `Fonction` (les trois premières sont obligatoires). Max 5 Mo et 2 000 lignes.
+**Format du fichier** : `.xlsx` (première feuille) ou `.csv` (séparateur `;`, `,` ou tabulation, deviné sur la 1re ligne ; UTF-8 avec ou sans BOM, sinon Windows-1252), 1re ligne = en-têtes : `Prénom` · `Nom` · `Email` · `Téléphone` · `Organisation` · `Fonction` (les trois premières sont obligatoires). Max 5 Mo et 2 000 lignes. Le CSV produit par l'export se réimporte tel quel.
 
 ### `POST /api/events/:id/participants/import` — A
 
-- **Entrée** : `multipart/form-data`, champ `file` (.xlsx). Query optionnelle `?dryRun=true` : analyse **sans rien enregistrer** (aperçu avant import).
+- **Entrée** : `multipart/form-data`, champ `file` (.xlsx ou .csv). Query optionnelle `?dryRun=true` : analyse **sans rien enregistrer** (aperçu avant import).
 - **Sortie 200** : rapport `ImportReportDto`
   ```json
   {

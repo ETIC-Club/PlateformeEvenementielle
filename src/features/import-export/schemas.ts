@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// ---- Format du fichier Excel ---------------------------------------------
+// ---- Format du fichier (Excel ou CSV) ------------------------------------
 
 /**
  * Colonnes du fichier d'import, dans cet ordre. La 1re ligne contient les en-têtes ci-dessous
@@ -20,6 +20,12 @@ export const IMPORT_MAX_BYTES = 5 * 1024 * 1024; // 5 Mo
 export const IMPORT_MAX_ROWS = 2000;
 export const IMPORT_MIME_TYPES = [
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", // .xlsx
+  // .csv : le type envoyé dépend du navigateur et du système (Windows + Excel → vnd.ms-excel).
+  "text/csv",
+  "application/vnd.ms-excel",
+  "application/csv",
+  "text/x-csv",
+  "text/plain",
 ] as const;
 
 // ---- Entrées -------------------------------------------------------------

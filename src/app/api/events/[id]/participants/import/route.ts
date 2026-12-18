@@ -13,7 +13,7 @@ import {
 type Params = { id: string }; // id de l'ÉVÉNEMENT
 
 /**
- * Import Excel (.xlsx, champ multipart `file`). Importe les lignes valides et renvoie un rapport.
+ * Import Excel ou CSV (.xlsx / .csv, champ multipart `file`). Importe les lignes valides et renvoie un rapport.
  * `?dryRun=true` : analyse seulement, n'enregistre rien. Rôles : admin. Erreurs : 400, 404.
  * Les lignes en doublon ou en erreur NE font PAS échouer la requête : elles sont dans le rapport.
  */

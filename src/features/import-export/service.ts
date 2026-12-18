@@ -38,25 +38,96 @@ function validationField(path: PropertyKey[]): ImportReportDto["errors"][number]
   return IMPORT_COLUMNS.find((column) => column.key === field)?.key ?? null;
 }
 
-/** Analyse un classeur Excel, puis importe ses lignes valides sauf en mode aperçu. */
-export async function importParticipants(
-  eventId: string,
-  file: File,
-  dryRun: boolean,
-): Promise<ImportReportDto> {
-  if (!file.name.toLowerCase().endsWith(".xlsx")) {
-    throw new ValidationError("Le fichier doit être au format .xlsx");
+const CSV_IMPORT_SEPARATORS = [";", ",", "\t"] as const;
+
+/** Décode un CSV : UTF-8 (avec ou sans BOM), sinon Windows-1252 (« CSV » enregistré par Excel en français). */
+function decodeCsv(buffer: ArrayBuffer) {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(buffer).replace(/^﻿/, "");
+  } catch {
+    return new TextDecoder("windows-1252").decode(buffer);
+  }
+}
+
+/**
+ * Lit un CSV (RFC 4180 : guillemets, `""`, retours à la ligne dans une cellule). Le séparateur
+ * (`;`, `,` ou tabulation) est deviné sur la ligne d'en-têtes. Toutes les valeurs restent du texte.
+ */
+function parseCsv(text: string): string[][] {
+  const headerLine = text.split(/\r?\n/, 1)[0] ?? "";
+  const separator = CSV_IMPORT_SEPARATORS.reduce((best, candidate) =>
+    headerLine.split(candidate).length > headerLine.split(best).length ? candidate : best,
+  );
+
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let inQuotes = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text.charAt(index);
+    if (inQuotes) {
+      if (char !== '"') {
+        cell += char;
+      } else if (text.charAt(index + 1) === '"') {
+        cell += '"';
+        index += 1;
+      } else {
+        inQuotes = false;
+      }
+    } else if (char === '"') {
+      inQuotes = true;
+    } else if (char === separator) {
+      row.push(cell);
+      cell = "";
+    } else if (char === "\n" || char === "\r") {
+      if (char === "\r" && text.charAt(index + 1) === "\n") index += 1;
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+    } else {
+      cell += char;
+    }
+  }
+  if (cell !== "" || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows;
+}
+
+/** Charge la première feuille d'un .xlsx, ou un .csv dans une feuille en mémoire. */
+async function readImportWorksheet(file: File): Promise<ExcelJS.Worksheet> {
+  const fileName = file.name.toLowerCase();
+  const workbook = new ExcelJS.Workbook();
+
+  if (fileName.endsWith(".csv")) {
+    const worksheet = workbook.addWorksheet("Participants");
+    // Cellules en texte brut : pas de conversion qui effacerait le 0 du début des téléphones.
+    for (const values of parseCsv(decodeCsv(await file.arrayBuffer()))) worksheet.addRow(values);
+    return worksheet;
   }
 
-  const workbook = new ExcelJS.Workbook();
+  if (!fileName.endsWith(".xlsx")) {
+    throw new ValidationError("Le fichier doit être au format .xlsx ou .csv");
+  }
   try {
     await workbook.xlsx.load(await file.arrayBuffer());
   } catch {
     throw new ValidationError("Le fichier Excel est invalide");
   }
-
   const worksheet = workbook.worksheets[0];
   if (!worksheet) throw new ValidationError("Le fichier Excel ne contient aucune feuille");
+  return worksheet;
+}
+
+/** Analyse un fichier Excel ou CSV, puis importe ses lignes valides sauf en mode aperçu. */
+export async function importParticipants(
+  eventId: string,
+  file: File,
+  dryRun: boolean,
+): Promise<ImportReportDto> {
+  const worksheet = await readImportWorksheet(file);
 
   let dataRowCount = 0;
   for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber += 1) {
