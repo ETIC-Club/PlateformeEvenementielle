@@ -6,12 +6,12 @@ import {
   type IScannerError,
   type ScannerErrorKind,
 } from "@yudiel/react-qr-scanner";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * Lecteur de QR code par la caméra (tâche T6), réutilisé par l'écran de scan (F5).
  *
- * - Caméra arrière par défaut sur téléphone ; ne lit que les QR codes.
+ * - Caméra arrière, objectif principal (×1) sur téléphone ; ne lit que les QR codes.
  * - La caméra exige une origine sécurisée : HTTPS en production, `localhost` en développement
  *   (sur téléphone : tunnel HTTPS, voir le README).
  * - Décodage : la bibliothèque télécharge à la première utilisation un module WebAssembly
@@ -46,12 +46,61 @@ const ERROR_MESSAGES: Partial<Record<ScannerErrorKind, string>> = {
 const DEFAULT_ERROR_MESSAGE =
   "Impossible de démarrer la lecture. Vérifiez la connexion et la caméra, puis réessayez.";
 
+const ANY_BACK_CAMERA: MediaTrackConstraints = { facingMode: "environment" };
+/** Noms des caméras arrière : iOS (« Back Camera », « Caméra arrière »), Android (« facing back »). */
+const BACK_CAMERA = /back|rear|environment|arri[eè]re/i;
+/** Objectifs à éviter : ultra grand-angle (×0,5), téléobjectif, macro, et caméras virtuelles iOS
+ *  « Dual / Triple » qui démarrent sur l'ultra grand-angle. */
+const SECONDARY_LENS = /ultra|grand angle|wide angle|tele|t[ée]l[ée]objectif|macro|depth|dual|double|triple/i;
+
+/**
+ * Identifiant de l'objectif principal (×1) parmi les caméras arrière, ou `undefined` (ordinateur,
+ * noms illisibles…). Avec seulement `facingMode: "environment"`, beaucoup de téléphones ouvrent
+ * l'ultra grand-angle : image trop large, QR minuscule. Les noms des caméras ne sont lisibles
+ * qu'après autorisation : on ouvre la caméra une fois (demande d'accès), puis on la referme.
+ * Sur Android (« camera2 0, facing back », « camera2 2, facing back »…), le plus petit numéro est
+ * l'objectif principal.
+ */
+async function findMainBackCamera(): Promise<string | undefined> {
+  if (!navigator.mediaDevices?.getUserMedia) return undefined;
+  try {
+    const probe = await navigator.mediaDevices.getUserMedia({ video: ANY_BACK_CAMERA });
+    probe.getTracks().forEach((track) => track.stop());
+    const lensNumber = (label: string) => Number(/\d+/.exec(label)?.[0] ?? Infinity);
+    const candidates = (await navigator.mediaDevices.enumerateDevices())
+      .filter(
+        (device) =>
+          device.kind === "videoinput" &&
+          BACK_CAMERA.test(device.label) &&
+          !SECONDARY_LENS.test(device.label),
+      )
+      .sort((a, b) => lensNumber(a.label) - lensNumber(b.label));
+    return candidates[0]?.deviceId || undefined;
+  } catch {
+    // Le lecteur refera la demande et affichera le message d'erreur adapté.
+    return undefined;
+  }
+}
+
 export function QrScanner({ onScan, paused = false, repeatDelayMs = 3000 }: QrScannerProps) {
+  /** Caméra à ouvrir ; `null` tant que l'objectif principal n'est pas choisi. */
+  const [camera, setCamera] = useState<MediaTrackConstraints | null>(null);
   const [error, setError] = useState<IScannerError | null>(null);
   /** Change à chaque « Réessayer » pour remonter un lecteur neuf. */
   const [attempt, setAttempt] = useState(0);
   /** Dernier QR vu et quand il a été vu pour la dernière fois (mis à jour à chaque détection). */
   const lastSeen = useRef<{ text: string; at: number } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void findMainBackCamera().then((deviceId) => {
+      // `ideal` et non `exact` : si cette caméra refuse, le navigateur en prend une autre.
+      if (!cancelled) setCamera(deviceId ? { deviceId: { ideal: deviceId } } : ANY_BACK_CAMERA);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function handleScan(codes: IDetectedBarcode[]) {
     const text = codes[0]?.rawValue.trim();
@@ -84,13 +133,21 @@ export function QrScanner({ onScan, paused = false, repeatDelayMs = 3000 }: QrSc
     );
   }
 
+  if (!camera) {
+    return (
+      <div role="status" className="grid aspect-square place-items-center rounded-lg bg-black">
+        <p className="text-sm text-white/80">Ouverture de la caméra…</p>
+      </div>
+    );
+  }
+
   return (
     <Scanner
       key={attempt}
       onScan={handleScan}
       onError={setError}
       formats={["qr_code"]}
-      constraints={{ facingMode: "environment" }}
+      constraints={camera}
       paused={paused}
       // Sans `allowMultiple`, la bibliothèque ne relit jamais le dernier QR (impossible de rescanner
       // la même personne) : on reçoit toutes les détections et on filtre avec `repeatDelayMs`.
