@@ -7,7 +7,7 @@ import { fileSchema, hexColorSchema, idSchema } from "@/lib/schemas";
 const MM_TO_PT = 72 / 25.4;
 
 /**
- * Un badge = une page PDF A6 portrait (105 × 148 mm). Pour imprimer sur A4 : « 4 pages par feuille ».
+ * Un badge = une page PDF A6 portrait (105 × 148 mm) : c'est le repère de la mise en page.
  * Fond conseillé : 1240 × 1748 px (A6 à 300 dpi), PNG ou JPEG.
  * Les points (pt) sont l'unité des bibliothèques PDF et des tailles de police.
  */
@@ -16,6 +16,19 @@ export const BADGE_PAGE = {
   heightMm: 148,
   widthPt: 105 * MM_TO_PT,
   heightPt: 148 * MM_TO_PT,
+} as const;
+
+/**
+ * PDF en lot : planches A4 portrait de 3 × 3 badges, réduits à l'échelle (≈ 66,7 × 94 mm, même
+ * mise en page) et bord à bord (une seule découpe entre deux badges). La marge de 5 mm couvre la
+ * zone que la plupart des imprimantes ne savent pas imprimer : imprimer à 100 %, sans ajustement.
+ */
+export const BADGE_SHEET = {
+  columns: 3,
+  rows: 3,
+  widthPt: 210 * MM_TO_PT,
+  heightPt: 297 * MM_TO_PT,
+  marginPt: 5 * MM_TO_PT,
 } as const;
 
 // ---- Fond de badge -------------------------------------------------------

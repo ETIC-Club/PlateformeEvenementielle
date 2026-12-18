@@ -17,6 +17,7 @@ import {
 } from "@/features/badges/queries";
 import {
   BADGE_PAGE,
+  BADGE_SHEET,
   BADGES_BATCH_MAX,
   DEFAULT_BADGE_LAYOUT,
   badgeLayoutSchema,
@@ -285,8 +286,48 @@ export async function generateParticipantBadge(participantId: string): Promise<B
 }
 
 /**
- * Badges d'un événement dans un seul PDF (une page par participant), dans l'ordre de
- * `participantIds`, ou tous les participants (triés par nom) si absent.
+ * Place les badges (pages A6 de `badges`) sur des planches A4 de `BADGE_SHEET.columns` ×
+ * `BADGE_SHEET.rows`, de gauche à droite puis de haut en bas, avec un trait gris clair de découpe.
+ */
+async function imposeOnSheets(badges: PDFDocument, title: string): Promise<PDFDocument> {
+  const sheets = await PDFDocument.create();
+  sheets.setTitle(title);
+  const embedded = await sheets.embedPdf(badges, badges.getPageIndices());
+
+  const { columns, rows, widthPt, heightPt, marginPt } = BADGE_SHEET;
+  const scale = Math.min(
+    (widthPt - 2 * marginPt) / columns / BADGE_PAGE.widthPt,
+    (heightPt - 2 * marginPt) / rows / BADGE_PAGE.heightPt,
+  );
+  const badgeWidth = BADGE_PAGE.widthPt * scale;
+  const badgeHeight = BADGE_PAGE.heightPt * scale;
+  // Grille centrée sur la feuille ; origine du PDF en BAS à gauche.
+  const left = (widthPt - columns * badgeWidth) / 2;
+  const top = (heightPt + rows * badgeHeight) / 2;
+  const perSheet = columns * rows;
+
+  for (let start = 0; start < embedded.length; start += perSheet) {
+    const page = sheets.addPage([widthPt, heightPt]);
+    embedded.slice(start, start + perSheet).forEach((badge, slot) => {
+      const x = left + (slot % columns) * badgeWidth;
+      const y = top - (Math.floor(slot / columns) + 1) * badgeHeight;
+      page.drawPage(badge, { x, y, width: badgeWidth, height: badgeHeight });
+      page.drawRectangle({
+        x,
+        y,
+        width: badgeWidth,
+        height: badgeHeight,
+        borderColor: rgb(0.8, 0.8, 0.8),
+        borderWidth: 0.5,
+      });
+    });
+  }
+  return sheets;
+}
+
+/**
+ * Badges d'un événement dans un seul PDF à imprimer : planches A4 de 9 badges (`BADGE_SHEET`),
+ * dans l'ordre de `participantIds`, ou tous les participants (triés par nom) si absent.
  * `NotFoundError` si l'événement ou l'un des participants (de cet événement) n'existe pas.
  */
 export async function generateEventBadges(
@@ -317,8 +358,9 @@ export async function generateEventBadges(
   for (const participant of selected) {
     await addBadgePage(pdf, assets, participant);
   }
+  const sheets = await imposeOnSheets(pdf, `Badges — ${event.name}`);
   return {
-    body: new Uint8Array(await pdf.save()),
+    body: new Uint8Array(await sheets.save()),
     filename: `badges-${slugify(event.name) || event.id}.pdf`,
   };
 }
