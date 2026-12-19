@@ -82,8 +82,8 @@ export function PrintPanel({ eventId }: { eventId: string }) {
             </a>
           </div>
           <p className="text-muted-foreground text-sm">
-            Un badge A6 par participant, avec la mise en page enregistrée. Pour imprimer sur A4,
-            choisissez « 4 pages par feuille ».
+            Le PDF contient 4 badges par page A4, en grille de 2 × 2. Imprimez à 100 %, à raison
+            d’une page PDF par feuille.
           </p>
         </CardContent>
       </Card>

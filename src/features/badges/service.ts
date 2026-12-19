@@ -23,7 +23,7 @@ import {
   BADGE_SHEET,
   BADGES_BATCH_MAX,
   DEFAULT_BADGE_LAYOUT,
-  badgeLayoutSchema,
+  storedBadgeLayoutSchema,
   type BadgeBackgroundDto,
   type BadgeLayout,
   type BadgeLayoutDto,
@@ -57,7 +57,7 @@ async function getEventBadgeSettings(eventId: string): Promise<EventBadgeSetting
 
 /** Relit `events.badge_layout` : NULL ou contenu invalide → mise en page par défaut. */
 function readLayout(stored: unknown): BadgeLayoutDto {
-  const parsed = stored == null ? undefined : badgeLayoutSchema.safeParse(stored);
+  const parsed = stored == null ? undefined : storedBadgeLayoutSchema.safeParse(stored);
   return parsed?.success
     ? { layout: parsed.data, isDefault: false }
     : { layout: DEFAULT_BADGE_LAYOUT, isDefault: true };
@@ -318,7 +318,7 @@ export async function generateParticipantBadge(participantId: string): Promise<B
 }
 
 /**
- * Place les badges (pages A6 de `badges`) sur des planches A4 de `BADGE_SHEET.columns` ×
+ * Place les pages de `badges` sur des planches A4 de `BADGE_SHEET.columns` ×
  * `BADGE_SHEET.rows`, de gauche à droite puis de haut en bas, avec un trait gris clair de découpe.
  */
 async function imposeOnSheets(badges: PDFDocument, title: string): Promise<PDFDocument> {
@@ -359,7 +359,7 @@ async function imposeOnSheets(badges: PDFDocument, title: string): Promise<PDFDo
 }
 
 /**
- * Badges d'un événement dans un seul PDF à imprimer : planches A4 de 9 badges (`BADGE_SHEET`),
+ * Badges d'un événement dans un seul PDF à imprimer : planches A4 de 4 badges (`BADGE_SHEET`),
  * dans l'ordre de `participantIds`, ou tous les participants (triés par nom) si absent.
  * `NotFoundError` si l'événement ou l'un des participants (de cet événement) n'existe pas.
  */

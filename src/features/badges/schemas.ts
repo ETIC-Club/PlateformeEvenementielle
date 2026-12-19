@@ -5,27 +5,28 @@ import { fileSchema, hexColorSchema, idSchema } from "@/lib/schemas";
 // ---- Format du badge -----------------------------------------------------
 
 const MM_TO_PT = 72 / 25.4;
+const BADGE_WIDTH_MM = 105;
+export const BADGE_BACKGROUND_SIZE = { width: 1080, height: 1350 } as const;
+const BADGE_ASPECT_RATIO = BADGE_BACKGROUND_SIZE.width / BADGE_BACKGROUND_SIZE.height;
+const BADGE_HEIGHT_MM = BADGE_WIDTH_MM / BADGE_ASPECT_RATIO;
 
 /**
- * Un badge = une page PDF A6 portrait (105 × 148 mm) : c'est le repère de la mise en page.
- * Fond conseillé : 1240 × 1748 px (A6 à 300 dpi), PNG ou JPEG.
- * Les points (pt) sont l'unité des bibliothèques PDF et des tailles de police.
+ * Le badge reproduit le format 4:5 de la maquette Figma sur une page PDF de 105 × 131,25 mm.
  */
 export const BADGE_PAGE = {
-  widthMm: 105,
-  heightMm: 148,
-  widthPt: 105 * MM_TO_PT,
-  heightPt: 148 * MM_TO_PT,
+  widthMm: BADGE_WIDTH_MM,
+  heightMm: BADGE_HEIGHT_MM,
+  widthPt: BADGE_WIDTH_MM * MM_TO_PT,
+  heightPt: BADGE_HEIGHT_MM * MM_TO_PT,
 } as const;
 
 /**
- * PDF en lot : planches A4 portrait de 3 × 3 badges, réduits à l'échelle (≈ 66,7 × 94 mm, même
- * mise en page) et bord à bord (une seule découpe entre deux badges). La marge de 5 mm couvre la
- * zone que la plupart des imprimantes ne savent pas imprimer : imprimer à 100 %, sans ajustement.
+ * PDF en lot : planches A4 portrait de 2 × 2 badges de 100 × 125 mm, bord à bord.
+ * Imprimer à 100 % pour conserver ces dimensions et les marges de découpe.
  */
 export const BADGE_SHEET = {
-  columns: 3,
-  rows: 3,
+  columns: 2,
+  rows: 2,
   widthPt: 210 * MM_TO_PT,
   heightPt: 297 * MM_TO_PT,
   marginPt: 5 * MM_TO_PT,
@@ -104,24 +105,35 @@ const badgeQrSchema = z
   .refine((qr) => qr.x + qr.size <= 100, {
     message: "Le QR dépasse le bord droit du badge",
     path: ["size"],
-  })
-  .refine((qr) => qr.y + (qr.size * BADGE_PAGE.widthMm) / BADGE_PAGE.heightMm <= 100, {
-    message: "Le QR dépasse le bas du badge",
-    path: ["size"],
   });
+
+const badgeLayoutFields = z.object({
+  qr: badgeQrSchema,
+  name: badgeTextSchema,
+  organization: badgeTextSchema,
+  jobTitle: badgeTextSchema,
+});
+
+const maxQrTop = (size: number) => 100 - size * BADGE_ASPECT_RATIO;
 
 /**
  * Mise en page des badges d'un événement : où placer le QR, le nom (prénom + nom),
  * l'organisation et le poste (`jobTitle`). Corps de `PUT /api/events/:id/badge-layout`
  * (objet complet, pas de modification partielle).
  */
-export const badgeLayoutSchema = z.object({
-  qr: badgeQrSchema,
-  name: badgeTextSchema,
-  organization: badgeTextSchema,
-  jobTitle: badgeTextSchema,
+export const badgeLayoutSchema = badgeLayoutFields.refine(({ qr }) => qr.y <= maxQrTop(qr.size), {
+  message: "Le QR dépasse le bas du badge",
+  path: ["qr", "size"],
 });
 export type BadgeLayout = z.infer<typeof badgeLayoutSchema>;
+
+/** Les mises en page A6 enregistrées peuvent avoir un QR plus proche du bas. */
+export const storedBadgeLayoutSchema = badgeLayoutFields
+  .refine(({ qr }) => qr.y + (qr.size * 105) / 148 <= 100)
+  .transform((layout) => ({
+    ...layout,
+    qr: { ...layout.qr, y: Math.min(layout.qr.y, maxQrTop(layout.qr.size)) },
+  }));
 
 /** Mise en page utilisée tant que l'événement n'en a pas enregistré (`events.badge_layout` NULL). */
 export const DEFAULT_BADGE_LAYOUT: BadgeLayout = {

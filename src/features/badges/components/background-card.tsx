@@ -1,6 +1,6 @@
 "use client";
 
-// Fond du badge : envoi d'une image PNG / JPEG (en pleine page A6) ou retrait.
+// Fond du badge : envoi d'une image PNG / JPEG en pleine page ou retrait.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Trash2Icon } from "lucide-react";
 import { useId, useState, type ChangeEvent } from "react";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { badgeBackgroundFileSchema } from "@/features/badges/schemas";
+import { BADGE_BACKGROUND_SIZE, badgeBackgroundFileSchema } from "@/features/badges/schemas";
 import type { EventDto } from "@/features/events/schemas";
 import { api, ApiError } from "@/lib/api-client";
 
@@ -82,7 +82,9 @@ export function BackgroundCard({ eventId }: { eventId: string }) {
             onChange={upload}
           />
           <p className="text-muted-foreground text-sm">
-            {pending ? "Envoi en cours…" : "PNG ou JPEG, 1240 × 1748 px conseillés, 5 Mo maximum."}
+            {pending
+              ? "Envoi en cours…"
+              : `PNG ou JPEG, ${BADGE_BACKGROUND_SIZE.width} × ${BADGE_BACKGROUND_SIZE.height} px conseillés, 5 Mo maximum.`}
           </p>
           {error && (
             <p role="alert" className="text-destructive text-sm">

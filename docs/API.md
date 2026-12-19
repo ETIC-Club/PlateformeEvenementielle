@@ -208,7 +208,7 @@ Schémas : `features/qr/schemas.ts`. Le QR encode le `qrToken` du participant.
 
 Schémas : `features/badges/schemas.ts`.
 
-Un badge est une page PDF **A6 portrait** (105 × 148 mm, constante `BADGE_PAGE`) : le fond de l'événement en pleine page, puis le QR, le nom (prénom + nom), l'organisation et le poste (`jobTitle`), placés selon la **mise en page** de l'événement. Le PDF en lot est déjà prêt à imprimer : **planches A4 de 9 badges** (3 × 3, constante `BADGE_SHEET`), réduits à ≈ 66,7 × 94 mm, bord à bord avec un trait de découpe et 5 mm de marge (imprimer à 100 %). Fond conseillé : 1240 × 1748 px.
+Un badge est une page PDF portrait de **105 × 131,25 mm** (format 4:5, constante `BADGE_PAGE`). Le fond de l'événement occupe la pleine page. Le QR, le nom (prénom + nom), l'organisation et le poste (`jobTitle`) suivent la **mise en page** de l'événement. Le PDF en lot contient des **planches A4 de 4 badges** (2 × 2, constante `BADGE_SHEET`). Chaque badge mesure 100 × 125 mm sur la planche, avec des traits de découpe. Imprimer à 100 %. Fond conseillé au format Figma de 1080 × 1350 px.
 
 **Mise en page** (`BadgeLayout`, schéma `badgeLayoutSchema`) : positions en **% de la page** (0 = bord gauche / haut, 100 = bord droit / bas), donc identiques dans l'aperçu HTML et dans le PDF.
 
@@ -288,7 +288,7 @@ Un badge est une page PDF **A6 portrait** (105 × 148 mm, constante `BADGE_PAGE`
 ### `POST /api/events/:id/badges` — A
 
 - **Entrée (JSON)** : `{ participantIds?: uuid[] }` — tous les participants si omis ; 500 max par appel (au-delà, le front découpe en plusieurs appels)
-- **Sortie** : `application/pdf`, pages A4 de 9 badges (gauche → droite, haut → bas ; la dernière peut être incomplète). **Erreurs** : `404`
+- **Sortie** : `application/pdf`, pages A4 de 4 badges (gauche → droite, haut → bas ; la dernière peut être incomplète). **Erreurs** : `404`
 
 ---
 

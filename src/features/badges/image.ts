@@ -5,7 +5,7 @@ import { PDFDocument } from "pdf-lib";
 export type ImageKind = "png" | "jpeg";
 
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-/** Côté maximal accepté pour un PNG (le format conseillé est 1240 × 1748 px). */
+/** Côté maximal accepté pour un PNG. */
 const PNG_MAX_SIDE_PX = 6000;
 /** Nombre de valeurs par pixel selon le « color type » du PNG. */
 const PNG_CHANNELS: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };

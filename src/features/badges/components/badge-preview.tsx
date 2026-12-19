@@ -127,7 +127,7 @@ export function BadgePreview({
       ref={ref}
       role="img"
       aria-label="Aperçu du badge"
-      className="relative mx-auto overflow-hidden rounded-md border bg-white shadow-sm"
+      className="ring-border relative mx-auto overflow-hidden rounded-md bg-white shadow-sm ring-1"
       style={{
         width: PREVIEW_WIDTH,
         aspectRatio: `${BADGE_PAGE.widthMm} / ${BADGE_PAGE.heightMm}`,
