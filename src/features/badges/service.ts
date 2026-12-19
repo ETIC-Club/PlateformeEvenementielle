@@ -9,9 +9,12 @@ import {
   type PDFPage,
 } from "pdf-lib";
 
+import { embedBadgeFont, selectedBadgeFontIds } from "@/features/badges/fonts";
 import { detectImageKind, isReadableImage } from "@/features/badges/image";
 import {
+  findBadgeFontFiles,
   findEventBadgeSettings,
+  listEventBadgeFonts,
   updateEventBadgeBackground,
   updateEventBadgeLayout,
 } from "@/features/badges/queries";
@@ -37,6 +40,7 @@ const PARTICIPANT_NOT_FOUND_MESSAGE = "Participant introuvable";
 const MIN_FONT_SIZE = 6;
 /** Côté du QR en pixels : ≈ 400 px pour 4 cm (240 points par pouce), assez pour l'impression. */
 const QR_RENDER_PX = 400;
+const fontCharacterSets = new WeakMap<PDFFont, Set<number>>();
 
 export type BadgePdf = {
   body: Uint8Array<ArrayBuffer>;
@@ -71,6 +75,13 @@ export async function saveBadgeLayout(
   eventId: string,
   layout: BadgeLayout,
 ): Promise<BadgeLayoutDto> {
+  const selectedFonts = selectedBadgeFontIds(layout);
+  if (selectedFonts.length) {
+    const fonts = new Set((await listEventBadgeFonts(eventId)).map(({ id }) => id));
+    if (selectedFonts.some((fontId) => !fonts.has(fontId))) {
+      throw new ValidationError("Une police sélectionnée n'appartient pas à cet événement");
+    }
+  }
   const updated = await updateEventBadgeLayout(eventId, layout);
   if (!updated) throw new NotFoundError(EVENT_NOT_FOUND_MESSAGE);
   return { layout, isDefault: false };
@@ -132,6 +143,7 @@ type BadgeAssets = {
   background: PDFImage | undefined;
   regular: PDFFont;
   bold: PDFFont;
+  customFonts: Map<string, PDFFont>;
 };
 
 async function loadBackground(pdf: PDFDocument, url: string | null) {
@@ -148,16 +160,24 @@ async function loadBackground(pdf: PDFDocument, url: string | null) {
 async function createBadgeDocument(event: EventBadgeSettings) {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Badges — ${event.name}`);
-  const [background, regular, bold] = await Promise.all([
+  const layout = readLayout(event.badgeLayout).layout;
+  const fontIds = selectedBadgeFontIds(layout);
+  const [background, regular, bold, fonts] = await Promise.all([
     loadBackground(pdf, event.badgeBackgroundUrl),
     pdf.embedFont(StandardFonts.Helvetica),
     pdf.embedFont(StandardFonts.HelveticaBold),
+    fontIds.length ? findBadgeFontFiles(event.id, fontIds) : [],
   ]);
+  const customFonts = new Map<string, PDFFont>();
+  for (const font of fonts) {
+    customFonts.set(font.id, await embedBadgeFont(pdf, font.data));
+  }
   const assets: BadgeAssets = {
-    layout: readLayout(event.badgeLayout).layout,
+    layout,
     background,
     regular,
     bold,
+    customFonts,
   };
   return { pdf, assets };
 }
@@ -167,12 +187,17 @@ async function createBadgeDocument(event: EventBadgeSettings) {
  * on retire les accents des caractères non couverts, puis on remplace le reste par « ? ».
  */
 function toEncodableText(text: string, font: PDFFont): string {
-  const supported = new Set(font.getCharacterSet());
+  const cached = fontCharacterSets.get(font);
+  const characterSet = cached ?? new Set(font.getCharacterSet());
+  if (!cached) fontCharacterSets.set(font, characterSet);
+  const replacement = characterSet.has(63) ? "?" : characterSet.has(32) ? " " : "";
   return Array.from(text.normalize("NFC").replace(/\s+/g, " ").trim())
     .map((char) => {
-      if (supported.has(char.codePointAt(0)!)) return char;
+      if (characterSet.has(char.codePointAt(0)!)) return char;
       const stripped = char.normalize("NFD").replace(/[̀-ͯ]/g, "");
-      return Array.from(stripped).every((c) => supported.has(c.codePointAt(0)!)) ? stripped : "?";
+      return Array.from(stripped).every((c) => characterSet.has(c.codePointAt(0)!))
+        ? stripped
+        : replacement;
     })
     .join("");
 }
@@ -183,11 +208,16 @@ function fitText(text: string, font: PDFFont, fontSize: number, maxWidth: number
   while (size > MIN_FONT_SIZE && font.widthOfTextAtSize(text, size) > maxWidth) {
     size = Math.max(MIN_FONT_SIZE, size - 0.5);
   }
-  let fitted = text;
-  while (fitted.length > 1 && font.widthOfTextAtSize(fitted, size) > maxWidth) {
-    fitted = `${fitted.slice(0, -2).trimEnd()}…`;
+  if (font.widthOfTextAtSize(text, size) <= maxWidth) return { text, size };
+
+  const suffix = toEncodableText("…", font).trim();
+  const characters = Array.from(text);
+  while (characters.length) {
+    characters.pop();
+    const fitted = characters.join("").trimEnd() + suffix;
+    if (font.widthOfTextAtSize(fitted, size) <= maxWidth) return { text: fitted, size };
   }
-  return { text: fitted, size };
+  return { text: "", size };
 }
 
 function hexToRgb(hex: string) {
@@ -202,7 +232,9 @@ function drawText(
   assets: BadgeAssets,
 ) {
   if (!box.visible || !rawText?.trim()) return;
-  const font = box.bold ? assets.bold : assets.regular;
+  const customFont = box.fontId ? assets.customFonts.get(box.fontId) : undefined;
+  const standardFont = box.bold ? assets.bold : assets.regular;
+  const font = customFont ?? standardFont;
   const boxX = (box.x / 100) * BADGE_PAGE.widthPt;
   const boxWidth = (box.width / 100) * BADGE_PAGE.widthPt;
   const { text, size } = fitText(toEncodableText(rawText, font), font, box.fontSize, boxWidth);
@@ -290,6 +322,7 @@ export async function generateParticipantBadge(participantId: string): Promise<B
  * `BADGE_SHEET.rows`, de gauche à droite puis de haut en bas, avec un trait gris clair de découpe.
  */
 async function imposeOnSheets(badges: PDFDocument, title: string): Promise<PDFDocument> {
+  await badges.flush();
   const sheets = await PDFDocument.create();
   sheets.setTitle(title);
   const embedded = await sheets.embedPdf(badges, badges.getPageIndices());

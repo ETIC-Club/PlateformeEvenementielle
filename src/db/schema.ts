@@ -1,6 +1,7 @@
 import { relations, sql } from "drizzle-orm";
 import {
   boolean,
+  customType,
   index,
   jsonb,
   pgEnum,
@@ -20,6 +21,7 @@ import { generateQrToken } from "../lib/tokens";
 // IMPORTANT : imports relatifs uniquement dans ce dossier (drizzle-kit ne résout pas "@/").
 
 const id = () => uuid().primaryKey().defaultRandom();
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
 const updatedAt = () =>
   timestamp({ withTimezone: true })
@@ -125,6 +127,19 @@ export const events = pgTable("events", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+export const badgeFonts = pgTable(
+  "badge_fonts",
+  {
+    id: id(),
+    eventId: uuid()
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    data: bytea().notNull(),
+  },
+  (t) => [index("badge_fonts_event_id_idx").on(t.eventId)],
+);
 
 export const participants = pgTable(
   "participants",

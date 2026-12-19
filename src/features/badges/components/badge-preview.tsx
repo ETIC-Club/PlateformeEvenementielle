@@ -20,6 +20,7 @@ const MIN_FONT_PT = 6;
 function PreviewText({ text, box }: { text: string; box: BadgeLayout["name"] }) {
   const ref = useRef<HTMLParagraphElement>(null);
   const wanted = num(box.fontSize) * PX_PER_PT;
+  const customFamily = box.fontId ? `BadgeFont-${box.fontId}` : null;
 
   const fit = useCallback(() => {
     const element = ref.current;
@@ -41,6 +42,19 @@ function PreviewText({ text, box }: { text: string; box: BadgeLayout["name"] }) 
 
   // Après chaque rendu (texte, largeur, police)…
   useLayoutEffect(fit);
+  useEffect(() => {
+    if (!customFamily || !text) return;
+    let active = true;
+    void document.fonts.load(`12px "${customFamily}"`, text).then(
+      () => {
+        if (active) fit();
+      },
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
+  }, [customFamily, fit, text]);
   // …et quand l'élément change de taille : l'onglet « Design du badge » est monté caché (taille 0).
   useEffect(() => {
     const element = ref.current;
@@ -59,8 +73,10 @@ function PreviewText({ text, box }: { text: string; box: BadgeLayout["name"] }) 
         top: `${num(box.y)}%`,
         width: `${num(box.width)}%`,
         fontSize: wanted,
-        fontFamily: "Helvetica, Arial, sans-serif", // la police du PDF
-        fontWeight: box.bold ? 700 : 400,
+        fontFamily: customFamily
+          ? `"${customFamily}", Helvetica, Arial, sans-serif`
+          : "Helvetica, Arial, sans-serif",
+        fontWeight: !customFamily && box.bold ? 700 : 400,
         lineHeight: 1,
         textAlign: box.align,
         color: `#${box.color}`,
@@ -73,12 +89,14 @@ function PreviewText({ text, box }: { text: string; box: BadgeLayout["name"] }) 
 
 export function BadgePreview({
   layout,
+  fontsUrl,
   backgroundUrl,
   sample,
   ref,
   children,
 }: {
   layout: BadgeLayout;
+  fontsUrl: string;
   backgroundUrl?: string | null;
   /** Participant montré en exemple (le premier de la liste). */
   sample?: ParticipantDto;
@@ -92,6 +110,12 @@ export function BadgePreview({
     ["organization", sample?.organization || "Organisation"],
     ["jobTitle", sample?.jobTitle || "Poste"],
   ] as const;
+  const fontIds = new Set(
+    texts.flatMap(([key]) => {
+      const box = layout[key];
+      return box.visible && box.fontId ? [box.fontId] : [];
+    }),
+  );
   const qrStyle = {
     left: `${num(layout.qr.x)}%`,
     top: `${num(layout.qr.y)}%`,
@@ -109,6 +133,11 @@ export function BadgePreview({
         aspectRatio: `${BADGE_PAGE.widthMm} / ${BADGE_PAGE.heightMm}`,
       }}
     >
+      {Array.from(fontIds, (id) => (
+        <style key={id}>
+          {`@font-face { font-family: "BadgeFont-${id}"; src: url("${fontsUrl}/${id}"); }`}
+        </style>
+      ))}
       {backgroundUrl && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={backgroundUrl} alt="" className="absolute inset-0 size-full" />

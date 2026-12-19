@@ -48,6 +48,18 @@ export const badgeBackgroundSchema = z.object({
 });
 export type BadgeBackgroundDto = z.infer<typeof badgeBackgroundSchema>;
 
+// ---- Polices personnalisées ----------------------------------------------
+
+export const badgeFontFileSchema = z
+  .file()
+  .min(12, "Le fichier de police est vide ou incomplet")
+  .max(2 * 1024 * 1024, "La police ne doit pas dépasser 2 Mo")
+  .refine((file) => /\.ttf$/i.test(file.name), "Choisissez une police TTF");
+
+export type BadgeFontDto = { id: string; name: string };
+
+export const BADGE_TEXT_FIELDS = ["name", "organization", "jobTitle"] as const;
+
 // ---- Mise en page --------------------------------------------------------
 //
 // Toutes les positions sont en POURCENTAGE de la page (0 = bord gauche / haut, 100 = bord
@@ -74,6 +86,7 @@ const badgeTextSchema = z
     color: hexColorSchema,
     align: z.enum(["left", "center", "right"]),
     bold: z.boolean(),
+    fontId: idSchema.nullable().default(null),
   })
   .refine((text) => text.x + text.width <= 100, {
     message: "La zone de texte dépasse le bord droit du badge",
@@ -122,6 +135,7 @@ export const DEFAULT_BADGE_LAYOUT: BadgeLayout = {
     color: "000000",
     align: "center",
     bold: true,
+    fontId: null,
   },
   organization: {
     visible: true,
@@ -132,6 +146,7 @@ export const DEFAULT_BADGE_LAYOUT: BadgeLayout = {
     color: "333333",
     align: "center",
     bold: false,
+    fontId: null,
   },
   jobTitle: {
     visible: true,
@@ -142,6 +157,7 @@ export const DEFAULT_BADGE_LAYOUT: BadgeLayout = {
     color: "333333",
     align: "center",
     bold: false,
+    fontId: null,
   },
 };
 

@@ -1,9 +1,31 @@
 // Accès base de données de la feature "badges" (Drizzle).
 // Seul fichier autorisé à importer `@/db/client`. Pas de règle métier ici : uniquement des requêtes.
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { db } from "@/db/client";
-import { events } from "@/db/schema";
+import { badgeFonts, events } from "@/db/schema";
+
+const fontSummary = { id: badgeFonts.id, name: badgeFonts.name };
+
+export function listEventBadgeFonts(eventId: string) {
+  return db
+    .select(fontSummary)
+    .from(badgeFonts)
+    .where(eq(badgeFonts.eventId, eventId))
+    .orderBy(badgeFonts.name, badgeFonts.id);
+}
+
+export async function insertBadgeFont(font: typeof badgeFonts.$inferInsert) {
+  const [saved] = await db.insert(badgeFonts).values(font).returning(fontSummary);
+  return saved!;
+}
+
+export function findBadgeFontFiles(eventId: string, fontIds: string[]) {
+  return db
+    .select()
+    .from(badgeFonts)
+    .where(and(eq(badgeFonts.eventId, eventId), inArray(badgeFonts.id, fontIds)));
+}
 
 /** Réglages des badges d'un événement, ou `undefined` s'il n'existe pas. */
 export async function findEventBadgeSettings(eventId: string) {

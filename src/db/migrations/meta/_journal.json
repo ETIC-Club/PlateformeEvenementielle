@@ -15,6 +15,13 @@
       "when": 1795986263629,
       "tag": "0001_badge_layout",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797682778633,
+      "tag": "0002_badge_fonts",
+      "breakpoints": true
     }
   ]
 }
